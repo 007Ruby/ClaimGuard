@@ -44,3 +44,6 @@ REST_FRAMEWORK = {
 }
 
 INSTALLED_APPS += ["core"]
+
+INSTALLED_APPS += ["django.contrib.auth", "django.contrib.sessions", "accounts"]
+AUTH_USER_MODEL = "accounts.User"
