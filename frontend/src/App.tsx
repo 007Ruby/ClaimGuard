@@ -1,14 +1,28 @@
 import { Route, Routes } from "react-router-dom";
+import { AppShell } from "./app/AppShell";
 import { RequireAuth } from "./auth/RequireAuth";
+import { CalendarPage } from "./pages/CalendarPage";
+import { ChatbotPage } from "./pages/ChatbotPage";
+import { EventDetailPage } from "./pages/EventDetailPage";
+import { EventsPage } from "./pages/EventsPage";
+import { InboxPage } from "./pages/InboxPage";
+import { SettingsPage } from "./pages/SettingsPage";
 import { SignInPage } from "./pages/SignInPage";
-import { PRODUCT_NAME } from "./brand";
 
 export function App() {
   return (
     <Routes>
       <Route path="/sign-in" element={<SignInPage />} />
       <Route element={<RequireAuth />}>
-        <Route path="*" element={<h1>{PRODUCT_NAME}</h1>} />
+        <Route element={<AppShell />}>
+          <Route index element={<InboxPage />} />
+          <Route path="events" element={<EventsPage />} />
+          <Route path="events/:eventId" element={<EventDetailPage />} />
+          <Route path="calendar" element={<CalendarPage />} />
+          <Route path="chatbot" element={<ChatbotPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="*" element={<p>This page doesn't exist. Use the menu to go back to your work.</p>} />
+        </Route>
       </Route>
     </Routes>
   );
