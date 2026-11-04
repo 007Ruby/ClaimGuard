@@ -1,8 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { App } from "./App";
-import { PRODUCT_NAME } from "./brand";
+import { renderApp } from "./test/render";
 
-test("renders the product name", () => {
-  render(<App />);
-  expect(screen.getByRole("heading", { name: PRODUCT_NAME })).toBeInTheDocument();
+test("the sign-in page renders without an account check", () => {
+  renderApp(<App />, "/sign-in");
+  expect(screen.getByRole("link", { name: "Sign in with Microsoft" })).toBeInTheDocument();
 });
