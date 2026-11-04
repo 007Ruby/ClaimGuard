@@ -1,0 +1,36 @@
+from django.conf import settings
+from django.db import models
+
+from core.models import CompanyOwnedModel, ProjectOwnedModel
+
+
+class Project(CompanyOwnedModel):
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="projects")
+    name = models.CharField(max_length=200)
+    employer_name = models.CharField(max_length=200, blank=True)
+    contractor_name = models.CharField(max_length=200, blank=True)
+    engineer_name = models.CharField(max_length=200, blank=True)
+
+    def save(self, *args, **kwargs):
+        self.company_id = self.owner.company_id
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.name
+
+
+class MailboxConnection(ProjectOwnedModel):
+    """Version 1 allows one mailbox per project and one project per mailbox."""
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Connected"
+        EXPIRED = "expired", "Needs reconnecting"
+        DISCONNECTED = "disconnected", "Disconnected"
+
+    project = models.OneToOneField(Project, on_delete=models.CASCADE, related_name="mailbox")
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="mailbox")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
+    connected_at = models.DateTimeField()
+    subscription_id = models.CharField(max_length=200, blank=True)
+    delta_token = models.TextField(blank=True)
+    token_ref = models.CharField(max_length=500, blank=True, help_text="Reference to the encrypted Outlook token.")
