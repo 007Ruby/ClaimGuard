@@ -75,3 +75,5 @@ INSTALLED_APPS += ["audit"]
 INSTALLED_APPS += ["records"]
 
 INSTALLED_APPS += ["django.contrib.postgres", "contracts"]
+
+INSTALLED_APPS += ["assistant"]
