@@ -1,0 +1,56 @@
+import pytest
+from django.db import IntegrityError
+from django.utils import timezone
+
+from projects.models import MailboxConnection
+from records.models import EmailDetail, Event, Item, ItemEventLink
+
+
+@pytest.fixture
+def item(project):
+    return Item.objects.create(project=project, type="email", title="Drawing delay", occurred_at=timezone.now())
+
+
+@pytest.fixture
+def event(project):
+    return Event.objects.create(project=project, title="Drawings delay")
+
+
+@pytest.fixture
+def mailbox(project, user):
+    return MailboxConnection.objects.create(project=project, user=user, connected_at=timezone.now())
+
+
+def test_item_inherits_company(item, company):
+    assert item.company == company
+
+
+def test_item_can_exist_without_an_event(item):
+    assert not item.event_links.exists()
+
+
+def test_same_outlook_message_cannot_be_stored_twice(project, item, mailbox):
+    EmailDetail.objects.create(item=item, mailbox=mailbox, graph_message_id="m1", direction="received")
+    second = Item.objects.create(project=project, type="email", title="Copy", occurred_at=timezone.now())
+    with pytest.raises(IntegrityError):
+        EmailDetail.objects.create(item=second, mailbox=mailbox, graph_message_id="m1", direction="received")
+
+
+def test_item_can_have_only_one_active_link(project, item, event, user):
+    ItemEventLink.objects.create(item=item, event=event, linked_by=user)
+    other = Event.objects.create(project=project, title="Other")
+    with pytest.raises(IntegrityError):
+        ItemEventLink.objects.create(item=item, event=other, linked_by=user)
+
+
+def test_unlinked_history_allows_a_new_link(project, item, event, user):
+    ItemEventLink.objects.create(item=item, event=event, linked_by=user, unlinked_at=timezone.now())
+    other = Event.objects.create(project=project, title="Other")
+    ItemEventLink.objects.create(item=item, event=other, linked_by=user)
+    assert item.event_links.count() == 2
+
+
+def test_item_cannot_link_to_another_projects_event(item, other_project, user):
+    foreign = Event.objects.create(project=other_project, title="Foreign")
+    with pytest.raises(ValueError):
+        ItemEventLink.objects.create(item=item, event=foreign, linked_by=user)
