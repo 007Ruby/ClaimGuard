@@ -1,0 +1,217 @@
+from django.conf import settings
+from django.db import models
+from django.db.models import Q
+from django.utils import timezone
+
+from core.models import CompanyOwnedModel, ProjectOwnedModel
+
+
+class Event(ProjectOwnedModel):
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        CLOSED = "closed", "Closed"
+
+    title = models.CharField(max_length=300)
+    description = models.TextField(blank=True)
+    occurred_on = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
+
+    def __str__(self):
+        return self.title
+
+
+class Item(ProjectOwnedModel):
+    """One independent record: an email, manual record, real-world action or document."""
+
+    class Type(models.TextChoices):
+        EMAIL = "email", "Email"
+        MANUAL = "manual", "Manual record"
+        ACTION = "action", "Action"
+        DOCUMENT = "document", "Document"
+
+    type = models.CharField(max_length=10, choices=Type.choices)
+    title = models.CharField(max_length=500)
+    occurred_at = models.DateTimeField()  # When it happened, which orders the timeline.
+    added_at = models.DateTimeField(default=timezone.now)  # When ClaimGuard recorded it.
+    responds_to = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="responses")
+
+    class Meta:
+        indexes = [models.Index(fields=["project", "occurred_at"])]
+
+
+class EmailDetail(CompanyOwnedModel):
+    company_parent = "item"
+
+    class Direction(models.TextChoices):
+        RECEIVED = "received", "Received"
+        SENT = "sent", "Sent"
+
+    class ReplyState(models.TextChoices):
+        NOT_NEEDED = "not_needed", "No reply needed"
+        NEEDED = "needed", "Reply needed"
+        REPLIED = "replied", "Replied"
+        DONE = "done", "Marked done"
+
+    class LinkState(models.TextChoices):
+        UNDECIDED = "undecided", "No decision"
+        LINKED = "linked", "Linked to an event"
+        NOT_RELEVANT = "not_relevant", "Not relevant"
+
+    item = models.OneToOneField(Item, on_delete=models.CASCADE, related_name="email")
+    mailbox = models.ForeignKey("projects.MailboxConnection", on_delete=models.PROTECT, related_name="emails")
+    graph_message_id = models.CharField(max_length=500)
+    internet_message_id = models.CharField(max_length=500, blank=True)
+    conversation_id = models.CharField(max_length=500, blank=True)
+    direction = models.CharField(max_length=10, choices=Direction.choices)
+    from_to_cc = models.JSONField(default=dict)
+    summary = models.TextField(blank=True)
+    reply_state = models.CharField(max_length=12, choices=ReplyState.choices, default=ReplyState.NOT_NEEDED)
+    link_state = models.CharField(max_length=14, choices=LinkState.choices, default=LinkState.UNDECIDED)
+    body_path = models.CharField(max_length=500, blank=True, help_text="Empty for Not relevant emails.")
+
+    class Meta:
+        constraints = [
+            # A repeated notification or job can never create a second copy.
+            models.UniqueConstraint(fields=["mailbox", "graph_message_id"], name="unique_email_per_mailbox")
+        ]
+
+
+class Attachment(CompanyOwnedModel):
+    company_parent = "item"
+
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="attachments")
+    filename = models.CharField(max_length=500)
+    storage_path = models.CharField(max_length=500)
+    sha256 = models.CharField(max_length=64)
+
+
+class ItemEventLink(CompanyOwnedModel):
+    """Link history. An unlinked row is kept, showing where an item used to be."""
+
+    company_parent = "item"
+
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="event_links")
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="item_links")
+    linked_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    linked_at = models.DateTimeField(default=timezone.now)
+    unlinked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            # Version 1 allows one active link. Remove this to allow several.
+            models.UniqueConstraint(
+                fields=["item"], condition=Q(unlinked_at__isnull=True), name="one_active_event_per_item"
+            )
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.item.project_id != self.event.project_id:
+            raise ValueError("An item can only link to an event in the same project.")
+        super().save(*args, **kwargs)
+
+
+from records.dates import calculate_due_date  # noqa: E402
+
+
+class Deadline(CompanyOwnedModel):
+    """A date confirmed by a user. The AI can only propose one through AISuggestion."""
+
+    company_parent = "event"
+
+    class DayBasis(models.TextChoices):
+        CALENDAR = "calendar", "Calendar days"
+        WORKING = "working", "Working days"
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        DONE = "done", "Done"
+        NOT_APPLICABLE = "not_applicable", "Not applicable"
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="deadlines")
+    source_item = models.ForeignKey(Item, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    action = models.CharField(max_length=300)
+    start_date = models.DateField()
+    period_days = models.PositiveIntegerField(null=True, blank=True, help_text="Empty means no fixed period.")
+    day_basis = models.CharField(max_length=10, choices=DayBasis.choices, default=DayBasis.CALENDAR)
+    due_date = models.DateField(null=True, editable=False)
+    status = models.CharField(max_length=15, choices=Status.choices, default=Status.OPEN)
+    status_reason = models.TextField(blank=True)
+    confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+
+    def save(self, *args, **kwargs):
+        self.due_date = calculate_due_date(self.start_date, self.period_days, self.day_basis)
+        super().save(*args, **kwargs)
+
+
+class AISuggestion(ProjectOwnedModel):
+    class Type(models.TextChoices):
+        EXISTING_EVENT = "existing_event", "Existing event"
+        NEW_EVENT = "new_event", "New event"
+        NOT_RELEVANT = "not_relevant", "Not relevant"
+        TIME_BAR = "time_bar", "Possible time bar"
+        NEXT_STEP = "next_step", "Next step"
+        EVIDENCE_GAP = "evidence_gap", "Evidence gap"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        ACCEPTED = "accepted", "Accepted"
+        REJECTED = "rejected", "Rejected"
+
+    item = models.ForeignKey(Item, null=True, blank=True, on_delete=models.CASCADE, related_name="suggestions")
+    event = models.ForeignKey(Event, null=True, blank=True, on_delete=models.CASCADE, related_name="suggestions")
+    type = models.CharField(max_length=20, choices=Type.choices)
+    payload = models.JSONField(default=dict, blank=True)
+    reason = models.TextField(blank=True)
+    confidence = models.FloatField(null=True, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+
+def inbox_tab(email):
+    """Calculate which Inbox tab an email belongs to. Every email lands in exactly one."""
+    has_open_time_bar = email.item.suggestions.filter(
+        type=AISuggestion.Type.TIME_BAR, status=AISuggestion.Status.PENDING
+    ).exists()
+    if (
+        email.reply_state == EmailDetail.ReplyState.NEEDED
+        or email.link_state == EmailDetail.LinkState.UNDECIDED
+        or has_open_time_bar
+    ):
+        return "action_required"
+    return "filed" if email.link_state == EmailDetail.LinkState.LINKED else "not_relevant"
+
+
+class DocumentVersion(CompanyOwnedModel):
+    """A draft or issued claim, RFI, follow-up or reply. Issued versions never change."""
+
+    company_parent = "item"
+
+    class Kind(models.TextChoices):
+        REPLY = "reply", "Reply"
+        CLAIM = "claim", "Claim"
+        RFI = "rfi", "RFI"
+        FOLLOW_UP = "follow_up", "Follow-up"
+        OTHER = "other", "Other"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        ISSUED = "issued", "Issued"
+
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="versions")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    version = models.PositiveIntegerField(default=1)
+    body = models.TextField()
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    issued_at = models.DateTimeField(null=True, blank=True)
+    sent_email_item = models.ForeignKey(Item, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["item", "version"], name="unique_version_per_item")]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            stored = DocumentVersion.objects.get(pk=self.pk)
+            if stored.status == self.Status.ISSUED:
+                raise ValueError("Issued versions cannot change. Create a new version instead.")
+        super().save(*args, **kwargs)

@@ -1,0 +1,30 @@
+import pytest
+from django.db import IntegrityError
+from django.utils import timezone
+
+from projects.models import MailboxConnection, Project
+
+
+def test_project_inherits_its_owners_company(project, company):
+    assert project.company == company
+
+
+def test_for_company_hides_other_companies(project, other_project, company):
+    assert list(Project.objects.for_company(company)) == [project]
+
+
+def test_mailbox_inherits_the_projects_company(project, user, company):
+    mailbox = MailboxConnection.objects.create(project=project, user=user, connected_at=timezone.now())
+    assert mailbox.company == company
+
+
+def test_project_cannot_have_two_mailboxes(project, user, other_project):
+    MailboxConnection.objects.create(project=project, user=user, connected_at=timezone.now())
+    with pytest.raises(IntegrityError):
+        MailboxConnection.objects.create(project=project, user=other_project.owner, connected_at=timezone.now())
+
+
+def test_user_cannot_connect_a_mailbox_twice(project, user, other_project):
+    MailboxConnection.objects.create(project=project, user=user, connected_at=timezone.now())
+    with pytest.raises(IntegrityError):
+        MailboxConnection.objects.create(project=other_project, user=user, connected_at=timezone.now())

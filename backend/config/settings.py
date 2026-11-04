@@ -67,3 +67,13 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 REST_FRAMEWORK.pop("UNAUTHENTICATED_USER")
 REST_FRAMEWORK["DEFAULT_AUTHENTICATION_CLASSES"] = ["accounts.authentication.SessionAuthentication401"]
+
+INSTALLED_APPS += ["projects"]
+
+INSTALLED_APPS += ["audit"]
+
+INSTALLED_APPS += ["records"]
+
+INSTALLED_APPS += ["django.contrib.postgres", "contracts"]
+
+INSTALLED_APPS += ["assistant"]
