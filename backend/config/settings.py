@@ -69,3 +69,5 @@ REST_FRAMEWORK.pop("UNAUTHENTICATED_USER")
 REST_FRAMEWORK["DEFAULT_AUTHENTICATION_CLASSES"] = ["accounts.authentication.SessionAuthentication401"]
 
 INSTALLED_APPS += ["projects"]
+
+INSTALLED_APPS += ["audit"]
