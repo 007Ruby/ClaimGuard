@@ -1,7 +1,8 @@
-from django.urls import path
+from django.urls import include, path
 
 from core.views import HealthView
 
 urlpatterns = [
     path("api/health/", HealthView.as_view()),
+    path("api/auth/", include("accounts.urls")),
 ]

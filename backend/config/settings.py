@@ -44,3 +44,26 @@ REST_FRAMEWORK = {
 }
 
 INSTALLED_APPS += ["core"]
+
+INSTALLED_APPS += ["django.contrib.auth", "django.contrib.sessions", "accounts"]
+AUTH_USER_MODEL = "accounts.User"
+
+MIDDLEWARE += [
+    "django.contrib.sessions.middleware.SessionMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+]
+
+FRONTEND_URL = required("FRONTEND_URL")
+MICROSOFT_CLIENT_ID = required("MICROSOFT_CLIENT_ID")
+MICROSOFT_CLIENT_SECRET = required("MICROSOFT_CLIENT_SECRET")
+MICROSOFT_REDIRECT_URI = f"{FRONTEND_URL}/api/auth/microsoft/callback/"
+
+CSRF_TRUSTED_ORIGINS = [FRONTEND_URL]
+SESSION_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+REST_FRAMEWORK.pop("UNAUTHENTICATED_USER")
+REST_FRAMEWORK["DEFAULT_AUTHENTICATION_CLASSES"] = ["accounts.authentication.SessionAuthentication401"]

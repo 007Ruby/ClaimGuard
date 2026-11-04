@@ -10,3 +10,8 @@ DATABASES = {
         os.environ.get("TEST_DATABASE_URL", "postgres://postgres:postgres@localhost:5433/app")
     )
 }
+
+FRONTEND_URL = "http://frontend.test"
+MICROSOFT_CLIENT_ID = "test-client"
+MICROSOFT_CLIENT_SECRET = "test-secret"
+MICROSOFT_REDIRECT_URI = "http://frontend.test/api/auth/microsoft/callback/"
