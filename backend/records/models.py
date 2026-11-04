@@ -180,3 +180,38 @@ def inbox_tab(email):
     ):
         return "action_required"
     return "filed" if email.link_state == EmailDetail.LinkState.LINKED else "not_relevant"
+
+
+class DocumentVersion(CompanyOwnedModel):
+    """A draft or issued claim, RFI, follow-up or reply. Issued versions never change."""
+
+    company_parent = "item"
+
+    class Kind(models.TextChoices):
+        REPLY = "reply", "Reply"
+        CLAIM = "claim", "Claim"
+        RFI = "rfi", "RFI"
+        FOLLOW_UP = "follow_up", "Follow-up"
+        OTHER = "other", "Other"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        ISSUED = "issued", "Issued"
+
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="versions")
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    version = models.PositiveIntegerField(default=1)
+    body = models.TextField()
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT)
+    issued_at = models.DateTimeField(null=True, blank=True)
+    sent_email_item = models.ForeignKey(Item, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["item", "version"], name="unique_version_per_item")]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            stored = DocumentVersion.objects.get(pk=self.pk)
+            if stored.status == self.Status.ISSUED:
+                raise ValueError("Issued versions cannot change. Create a new version instead.")
+        super().save(*args, **kwargs)
