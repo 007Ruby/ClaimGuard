@@ -71,3 +71,5 @@ REST_FRAMEWORK["DEFAULT_AUTHENTICATION_CLASSES"] = ["accounts.authentication.Ses
 INSTALLED_APPS += ["projects"]
 
 INSTALLED_APPS += ["audit"]
+
+INSTALLED_APPS += ["records"]
