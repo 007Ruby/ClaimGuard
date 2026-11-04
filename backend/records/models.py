@@ -108,3 +108,75 @@ class ItemEventLink(CompanyOwnedModel):
         if self.item.project_id != self.event.project_id:
             raise ValueError("An item can only link to an event in the same project.")
         super().save(*args, **kwargs)
+
+
+from records.dates import calculate_due_date  # noqa: E402
+
+
+class Deadline(CompanyOwnedModel):
+    """A date confirmed by a user. The AI can only propose one through AISuggestion."""
+
+    company_parent = "event"
+
+    class DayBasis(models.TextChoices):
+        CALENDAR = "calendar", "Calendar days"
+        WORKING = "working", "Working days"
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        DONE = "done", "Done"
+        NOT_APPLICABLE = "not_applicable", "Not applicable"
+
+    event = models.ForeignKey(Event, on_delete=models.CASCADE, related_name="deadlines")
+    source_item = models.ForeignKey(Item, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    action = models.CharField(max_length=300)
+    start_date = models.DateField()
+    period_days = models.PositiveIntegerField(null=True, blank=True, help_text="Empty means no fixed period.")
+    day_basis = models.CharField(max_length=10, choices=DayBasis.choices, default=DayBasis.CALENDAR)
+    due_date = models.DateField(null=True, editable=False)
+    status = models.CharField(max_length=15, choices=Status.choices, default=Status.OPEN)
+    status_reason = models.TextField(blank=True)
+    confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+
+    def save(self, *args, **kwargs):
+        self.due_date = calculate_due_date(self.start_date, self.period_days, self.day_basis)
+        super().save(*args, **kwargs)
+
+
+class AISuggestion(ProjectOwnedModel):
+    class Type(models.TextChoices):
+        EXISTING_EVENT = "existing_event", "Existing event"
+        NEW_EVENT = "new_event", "New event"
+        NOT_RELEVANT = "not_relevant", "Not relevant"
+        TIME_BAR = "time_bar", "Possible time bar"
+        NEXT_STEP = "next_step", "Next step"
+        EVIDENCE_GAP = "evidence_gap", "Evidence gap"
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        ACCEPTED = "accepted", "Accepted"
+        REJECTED = "rejected", "Rejected"
+
+    item = models.ForeignKey(Item, null=True, blank=True, on_delete=models.CASCADE, related_name="suggestions")
+    event = models.ForeignKey(Event, null=True, blank=True, on_delete=models.CASCADE, related_name="suggestions")
+    type = models.CharField(max_length=20, choices=Type.choices)
+    payload = models.JSONField(default=dict, blank=True)
+    reason = models.TextField(blank=True)
+    confidence = models.FloatField(null=True, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+
+def inbox_tab(email):
+    """Calculate which Inbox tab an email belongs to. Every email lands in exactly one."""
+    has_open_time_bar = email.item.suggestions.filter(
+        type=AISuggestion.Type.TIME_BAR, status=AISuggestion.Status.PENDING
+    ).exists()
+    if (
+        email.reply_state == EmailDetail.ReplyState.NEEDED
+        or email.link_state == EmailDetail.LinkState.UNDECIDED
+        or has_open_time_bar
+    ):
+        return "action_required"
+    return "filed" if email.link_state == EmailDetail.LinkState.LINKED else "not_relevant"
