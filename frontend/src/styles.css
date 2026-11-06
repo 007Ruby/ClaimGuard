@@ -102,3 +102,20 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .reply { display: grid; gap: 8px; }
 .reply textarea { width: 100%; resize: vertical; }
 .reply-sent { padding: 8px 12px; border-left: 3px solid var(--ok); background: #eaf4ef; }
+
+.toolbar { margin: 14px 0 16px; }
+.push-right { margin-left: auto; }
+.due-text { color: var(--due); font-weight: 600; }
+.event-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.event-card { display: grid; gap: 4px; align-content: start; min-height: 132px; padding: 14px; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius); color: var(--ink); text-decoration: none; }
+.event-card:hover { border-color: var(--line); }
+.event-panel { display: grid; gap: 12px; padding: 18px; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius); }
+.event-panel-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.timeline { list-style: none; display: grid; gap: 6px; margin: 0; padding: 0; }
+.timeline-item { border: 1px solid var(--rule); border-radius: var(--radius); transition: background-color 400ms; }
+.timeline-item.highlighted { background: var(--line-tint); border-color: var(--line); }
+.timeline-head { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; width: 100%; padding: 8px 12px; border: 0; background: none; text-align: left; cursor: pointer; font-weight: 500; }
+.timeline-date { font-variant-numeric: tabular-nums; }
+.timeline-body { display: grid; gap: 8px; padding: 2px 12px 12px; }
+.linklike { padding: 0; border: 0; background: none; color: var(--line); text-decoration: underline; cursor: pointer; }
+@media (max-width: 760px) { .push-right { margin-left: 0; } .timeline-head { grid-template-columns: minmax(0, 1fr); gap: 0; } }
