@@ -77,3 +77,5 @@ button, input, textarea, select { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+.sample-banner { margin-bottom: 16px; padding: 6px 12px; border-left: 3px solid var(--attention); background: var(--attention-tint); font-size: 13px; }
