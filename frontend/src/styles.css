@@ -119,3 +119,26 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .timeline-body { display: grid; gap: 8px; padding: 2px 12px 12px; }
 .linklike { padding: 0; border: 0; background: none; color: var(--line); text-decoration: underline; cursor: pointer; }
 @media (max-width: 760px) { .push-right { margin-left: 0; } .timeline-head { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+
+.calendar-head { align-items: center; margin-bottom: 12px; }
+.calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--rule); gap: 1px; border: 1px solid var(--rule); }
+.weekday { padding: 4px 8px; background: var(--paper); font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.day { display: grid; align-content: start; gap: 2px; min-height: 112px; padding: 4px 6px 6px; background: var(--sheet); min-width: 0; }
+.day-outside { background: #f2f4f5; }
+.day-outside .day-number { color: #7a8894; }
+.day-today .day-number { background: var(--ink); color: #fff; }
+.day-has-due { box-shadow: inset 0 3px 0 var(--due); }
+.day-number { width: 26px; height: 26px; border: 0; border-radius: 50%; background: none; font-size: 13px; font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums; }
+.day-number:hover { background: var(--line-tint); }
+.day-items { display: grid; gap: 2px; min-width: 0; }
+.day-item { padding: 1px 4px; border-radius: 2px; background: var(--line-tint); color: var(--ink); font-size: 12.5px; line-height: 1.3; text-decoration: none; overflow-wrap: anywhere; }
+.day-item-due { background: var(--due); color: #fff; font-weight: 600; }
+.email-count { text-align: left; }
+.day-panel { display: grid; gap: 8px; margin-top: 14px; padding: 14px 16px; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius); }
+.day-panel ul { margin: 0; padding-left: 18px; }
+@media (max-width: 760px) {
+  .day { min-height: 64px; padding: 2px; }
+  .day-item { display: none; }
+  .weekday { padding: 2px; text-align: center; font-size: 12px; }
+  .email-count { font-size: 11px; overflow-wrap: anywhere; }
+}
