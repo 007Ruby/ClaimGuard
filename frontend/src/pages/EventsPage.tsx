@@ -1,29 +1,31 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { projectPath, useEvents, useProjectMutation } from "../api/queries";
+import { useProject } from "../app/ProjectContext";
+import { Failed, Loading } from "../app/Status";
 import { formatDate } from "../data/dates";
-import { buildTimeline } from "../data/timeline";
-import { useWorkspace } from "../data/WorkspaceProvider";
+import { sendJson } from "../lib/api";
 
 export function EventsPage() {
-  const workspace = useWorkspace();
+  const project = useProject();
+  const events = useEvents(project.id);
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [title, setTitle] = useState("");
   const [sort, setSort] = useState<"activity" | "deadline">("activity");
+  const create = useProjectMutation(project.id, () =>
+    sendJson<{ id: string }>(projectPath(project.id, "events/"), "POST", { title: title.trim() }),
+  );
 
-  const cards = workspace.events
+  if (events.isPending) return <Loading />;
+  if (events.isError) return <Failed error={events.error} />;
+
+  const cards = events.data
     .filter((event) => event.title.toLowerCase().includes(query.trim().toLowerCase()))
-    .map((event) => {
-      const timeline = buildTimeline(workspace, event.id);
-      const open = workspace.deadlines
-        .filter((deadline) => deadline.eventId === event.id && deadline.status === "open")
-        .map((deadline) => deadline.dueDate)
-        .sort();
-      const past = timeline.filter((entry) => entry.kind !== "deadline");
-      return { event, count: past.length, next: open[0] ?? null, last: past[0]?.date ?? event.occurredOn };
-    })
     .sort((a, b) =>
-      sort === "activity" ? b.last.localeCompare(a.last) : (a.next ?? "9999").localeCompare(b.next ?? "9999"),
+      sort === "activity"
+        ? (b.last_activity ?? "").localeCompare(a.last_activity ?? "")
+        : (a.next_due ?? "9999").localeCompare(b.next_due ?? "9999"),
     );
 
   return (
@@ -43,9 +45,9 @@ export function EventsPage() {
         </label>
         <form
           className="row push-right"
-          onSubmit={(formEvent) => {
-            formEvent.preventDefault();
-            if (title.trim()) navigate(`/events/${workspace.createEvent(title.trim(), "")}`);
+          onSubmit={(event) => {
+            event.preventDefault();
+            create.mutate(undefined, { onSuccess: (created) => navigate(`/events/${created.id}`) });
           }}
         >
           <label className="field">
@@ -55,14 +57,15 @@ export function EventsPage() {
           <button type="submit" className="btn btn-primary" disabled={!title.trim()}>Create event</button>
         </form>
       </div>
-      {cards.length === 0 && <p className="quiet">No events match. Clear the search or create a new event.</p>}
+      {create.isError && <Failed error={create.error} />}
+      {cards.length === 0 && <p className="quiet">No events to show. Create an event, or clear the search.</p>}
       <div className="event-grid">
-        {cards.map(({ event, count, next, last }) => (
+        {cards.map((event) => (
           <Link key={event.id} to={`/events/${event.id}`} className="event-card">
             <h2>{event.title}</h2>
-            <p className="quiet small">{event.status === "open" ? "Open" : "Closed"}, {count} {count === 1 ? "item" : "items"}</p>
-            <p className="small">Last activity {formatDate(last)}</p>
-            {next ? <p className="small due-text">Next due {formatDate(next)}</p> : <p className="small quiet">No due dates</p>}
+            <p className="quiet small">{event.status === "open" ? "Open" : "Closed"}, {event.item_count} {event.item_count === 1 ? "item" : "items"}</p>
+            {event.last_activity && <p className="small">Last activity {formatDate(event.last_activity.slice(0, 10))}</p>}
+            {event.next_due ? <p className="small due-text">Next due {formatDate(event.next_due)}</p> : <p className="small quiet">No due dates</p>}
           </Link>
         ))}
       </div>
