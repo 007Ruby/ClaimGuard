@@ -1,0 +1,123 @@
+import re
+
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
+
+from projects.access import ProjectAPIView
+from records import selectors, services
+from records.models import Deadline, Event
+from records.serializers import (
+    DeadlineCreateSerializer,
+    DeadlineSerializer,
+    DeadlineUpdateSerializer,
+    EventSerializer,
+    EventSummarySerializer,
+    ItemSerializer,
+    ItemWriteSerializer,
+    LinkSerializer,
+)
+
+
+class EventListView(ProjectAPIView):
+    def get(self, request, project_id):
+        events = selectors.events_with_summary(self.project).order_by("-created_at")
+        return Response(EventSummarySerializer(events, many=True).data)
+
+    def post(self, request, project_id):
+        serializer = EventSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        event = services.create_event(request.user, self.project, **serializer.validated_data)
+        return Response(EventSerializer(event).data, status=201)
+
+
+class EventDetailView(ProjectAPIView):
+    def get_event(self, event_id):
+        return get_object_or_404(Event, pk=event_id, project=self.project)
+
+    def get(self, request, project_id, event_id):
+        event = self.get_event(event_id)
+        return Response({**EventSerializer(event).data, "timeline": selectors.build_timeline(event)})
+
+    def patch(self, request, project_id, event_id):
+        serializer = EventSerializer(self.get_event(event_id), data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        event = services.update_event(request.user, serializer.instance, **serializer.validated_data)
+        return Response(EventSerializer(event).data)
+
+
+class EventActionView(EventDetailView):
+    def post(self, request, project_id, event_id):
+        serializer = ItemWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        services.record_action(request.user, self.get_event(event_id), **serializer.validated_data)
+        return Response(status=201)
+
+
+class EventDeadlineView(EventDetailView):
+    def post(self, request, project_id, event_id):
+        serializer = DeadlineCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        deadline = services.add_deadline(request.user, self.get_event(event_id), **serializer.validated_data)
+        return Response(DeadlineSerializer(deadline).data, status=201)
+
+
+class DeadlineDetailView(ProjectAPIView):
+    def patch(self, request, project_id, deadline_id):
+        deadline = get_object_or_404(Deadline, pk=deadline_id, event__project=self.project)
+        serializer = DeadlineUpdateSerializer(deadline, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        deadline = services.update_deadline(request.user, deadline, **serializer.validated_data)
+        return Response(DeadlineSerializer(deadline).data)
+
+
+class ItemListView(ProjectAPIView):
+    def get(self, request, project_id):
+        return Response(ItemSerializer(selectors.inbox_items(self.project), many=True).data)
+
+    def post(self, request, project_id):
+        serializer = ItemWriteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        item = services.create_manual_item(request.user, self.project, **serializer.validated_data)
+        return Response(ItemSerializer(selectors.inbox_items(self.project).get(pk=item.pk)).data, status=201)
+
+
+class ItemActionView(ProjectAPIView):
+    """Base for item actions: finds the item in this project and returns its new state."""
+
+    def respond(self, item):
+        return Response(ItemSerializer(selectors.inbox_items(self.project).get(pk=item.pk)).data)
+
+    def get_item(self, item_id):
+        return get_object_or_404(selectors.inbox_items(self.project), pk=item_id)
+
+
+class ItemLinkView(ItemActionView):
+    def post(self, request, project_id, item_id):
+        serializer = LinkSerializer(data=request.data, context={"project": self.project})
+        serializer.is_valid(raise_exception=True)
+        return self.respond(services.link_item(request.user, self.get_item(item_id), serializer.validated_data["event_id"]))
+
+
+class ItemUnlinkView(ItemActionView):
+    def post(self, request, project_id, item_id):
+        return self.respond(services.unlink_item(request.user, self.get_item(item_id)))
+
+
+class ItemNotRelevantView(ItemActionView):
+    def post(self, request, project_id, item_id):
+        return self.respond(services.mark_not_relevant(request.user, self.get_item(item_id)))
+
+
+class BriefView(ProjectAPIView):
+    def get(self, request, project_id):
+        return Response(selectors.morning_brief(self.project, timezone.now().date()))
+
+
+class CalendarView(ProjectAPIView):
+    def get(self, request, project_id):
+        match = re.fullmatch(r"(\d{4})-(0[1-9]|1[0-2])", request.query_params.get("month", ""))
+        if not match:
+            raise ValidationError({"month": "Use the format YYYY-MM."})
+        return Response(selectors.calendar_month(self.project, int(match[1]), int(match[2])))

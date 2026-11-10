@@ -6,4 +6,5 @@ urlpatterns = [
     path("api/health/", HealthView.as_view()),
     path("api/auth/", include("accounts.urls")),
     path("api/", include("projects.urls")),
+    path("api/projects/<uuid:project_id>/", include("records.urls")),
 ]
