@@ -1,6 +1,6 @@
 export class ApiError extends Error {
-  constructor(public readonly status: number) {
-    super(`The server responded with ${status}.`);
+  constructor(public readonly status: number, message?: string) {
+    super(message ?? `The server responded with ${status}.`);
   }
 }
 
@@ -9,12 +9,30 @@ function csrfToken(): string {
   return match?.[1] ?? "";
 }
 
+// DRF errors look like {"field": ["message"]}, so show the first message.
+async function readError(response: Response): Promise<string | undefined> {
+  try {
+    const first = Object.values((await response.json()) as Record<string, unknown>)[0];
+    return Array.isArray(first) ? String(first[0]) : typeof first === "string" ? first : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = init.method ?? "GET";
   const headers = new Headers(init.headers);
   if (method !== "GET") headers.set("X-CSRFToken", csrfToken());
   const response = await fetch(path, { ...init, headers, credentials: "same-origin" });
-  if (!response.ok) throw new ApiError(response.status);
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  if (!response.ok) throw new ApiError(response.status, await readError(response));
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+export function sendJson<T>(path: string, method: "POST" | "PATCH" | "DELETE", body?: unknown): Promise<T> {
+  return api<T>(path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
 }

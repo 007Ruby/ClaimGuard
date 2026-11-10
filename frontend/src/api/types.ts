@@ -1,0 +1,82 @@
+// Shapes returned by the Django API.
+export interface Project {
+  id: string;
+  name: string;
+  employer_name: string;
+  contractor_name: string;
+  engineer_name: string;
+  my_role: "manager" | "member" | null;
+  can_manage: boolean;
+}
+
+export interface Member {
+  id: string;
+  user_id: string;
+  display_name: string;
+  email: string;
+  role: "manager" | "member";
+}
+
+export interface CompanyUser {
+  id: string;
+  display_name: string;
+  email: string;
+}
+
+export interface EventSummary {
+  id: string;
+  title: string;
+  description: string;
+  occurred_on: string | null;
+  status: "open" | "closed";
+  item_count: number;
+  last_activity: string | null;
+  next_due: string | null;
+}
+
+export interface TimelineEntry {
+  id: string;
+  kind: "manual" | "action" | "email" | "document" | "deadline";
+  date: string;
+  title: string;
+  body: string;
+  responds_to_id: string | null;
+  status: "open" | "done" | "not_applicable" | null;
+}
+
+export interface EventDetail extends Omit<EventSummary, "item_count" | "last_activity" | "next_due"> {
+  timeline: TimelineEntry[];
+}
+
+export type InboxTab = "action" | "filed" | "not_relevant";
+
+export interface Item {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  occurred_on: string;
+  added_at: string;
+  event_id: string | null;
+  event_title: string | null;
+  tab: InboxTab;
+}
+
+export interface Brief {
+  new_today: number;
+  decisions_needed: number;
+  due_soon: number;
+}
+
+export interface CalendarDay {
+  entries: { id: string; kind: "due" | "event" | "action"; label: string; event_id: string }[];
+  items: { id: string; title: string; event_id: string | null }[];
+}
+
+export type CalendarMonth = Record<string, CalendarDay>;
+
+export interface Note {
+  id: string;
+  note_type: "preference" | "contract_statement";
+  text: string;
+}
