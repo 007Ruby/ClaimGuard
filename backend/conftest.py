@@ -30,3 +30,19 @@ def other_project(db):
 def colleague(company):
     """In the same company as user, but with no project access until added."""
     return User.objects.create_user("oid-colleague", company, "colleague@gulf.test")
+
+
+def api_client(user):
+    from rest_framework.test import APIClient
+
+    client = APIClient()
+    client.force_login(user)
+    return client
+
+
+@pytest.fixture
+def manager_api(project, user):
+    from projects.models import ProjectMembership
+
+    ProjectMembership.objects.create(project=project, user=user, role="manager")
+    return api_client(user)
