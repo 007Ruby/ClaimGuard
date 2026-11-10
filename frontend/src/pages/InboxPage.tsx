@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { addDays, formatDate } from "../data/dates";
-import { inboxTab } from "../data/inboxTab";
-import type { Email, InboxTab } from "../data/types";
-import { useWorkspace } from "../data/WorkspaceProvider";
+import { useSearchParams } from "react-router-dom";
+import { projectPath, useBrief, useEvents, useItems, useProjectMutation } from "../api/queries";
+import type { EventSummary, InboxTab, Item } from "../api/types";
+import { useProject } from "../app/ProjectContext";
+import { Failed, Loading } from "../app/Status";
+import { formatDate, toIso } from "../data/dates";
+import { sendJson } from "../lib/api";
 
 const TABS: { id: InboxTab; label: string }[] = [
   { id: "action", label: "Action required" },
@@ -11,202 +13,158 @@ const TABS: { id: InboxTab; label: string }[] = [
   { id: "not_relevant", label: "Not relevant" },
 ];
 
-function TimeBarBanner({ email }: { email: Email }) {
-  const { confirmTimeBar, dismissTimeBar } = useWorkspace();
-  const flag = email.timeBar;
-  const [startDate, setStartDate] = useState(flag?.startDate ?? "");
-  if (!flag || flag.status !== "open") return null;
-  return (
-    <div className="timebar" role="status">
-      <p>
-        <strong>Possible time-barred action:</strong> {flag.action} by{" "}
-        <strong>{formatDate(addDays(startDate, flag.periodDays))}</strong>, within {flag.periodDays} days ({flag.clause}).
-      </p>
-      <div className="row">
-        <label className="field">
-          Counted from
-          <input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
-        </label>
-        <button
-          type="button"
-          className="btn"
-          disabled={!email.eventId || !startDate}
-          onClick={() => confirmTimeBar(email.id, startDate)}
-        >
-          Add to calendar
-        </button>
-        <button type="button" className="btn" onClick={() => dismissTimeBar(email.id)}>Not applicable</button>
-      </div>
-      {!email.eventId && <p className="small">Link this email to an event to add the date to your calendar.</p>}
-    </div>
-  );
+function useItemActions(projectId: string) {
+  const path = (itemId: string, action: string) => projectPath(projectId, `items/${itemId}/${action}/`);
+  return {
+    link: useProjectMutation(projectId, ({ itemId, eventId }: { itemId: string; eventId: string }) =>
+      sendJson(path(itemId, "link"), "POST", { event_id: eventId }),
+    ),
+    unlink: useProjectMutation(projectId, (itemId: string) => sendJson(path(itemId, "unlink"), "POST")),
+    notRelevant: useProjectMutation(projectId, (itemId: string) => sendJson(path(itemId, "not-relevant"), "POST")),
+    createAndLink: useProjectMutation(projectId, async ({ itemId, title }: { itemId: string; title: string }) => {
+      const event = await sendJson<{ id: string }>(projectPath(projectId, "events/"), "POST", { title });
+      return sendJson(path(itemId, "link"), "POST", { event_id: event.id });
+    }),
+  };
 }
 
-function EventLinkControl({ email }: { email: Email }) {
-  const { events, linkEmail, unlinkEmail, markNotRelevant, createEvent } = useWorkspace();
+function ItemCard({ item, events, expanded, onToggle }: { item: Item; events: EventSummary[]; expanded: boolean; onToggle: () => void }) {
+  const project = useProject();
+  const actions = useItemActions(project.id);
   const [newTitle, setNewTitle] = useState("");
-  return (
-    <div className="row">
-      <label className="field">
-        Event
-        <select
-          value={email.eventId ?? ""}
-          onChange={(event) => (event.target.value ? linkEmail(email.id, event.target.value) : unlinkEmail(email.id))}
-        >
-          <option value="">No event</option>
-          {events.map((event) => (
-            <option key={event.id} value={event.id}>{event.title}</option>
-          ))}
-        </select>
-      </label>
-      {email.suggestedEventId && email.eventId !== email.suggestedEventId && (
-        <button type="button" className="btn" onClick={() => linkEmail(email.id, email.suggestedEventId as string)}>
-          Accept suggestion
-        </button>
-      )}
-      <label className="field">
-        New event title
-        <input value={newTitle} onChange={(event) => setNewTitle(event.target.value)} />
-      </label>
-      <button
-        type="button"
-        className="btn"
-        disabled={!newTitle.trim()}
-        onClick={() => {
-          createEvent(newTitle.trim(), "", email.id);
-          setNewTitle("");
-        }}
-      >
-        Create event
-      </button>
-      {email.linkState !== "not_relevant" && (
-        <button type="button" className="btn" onClick={() => markNotRelevant(email.id)}>Mark not relevant</button>
-      )}
-    </div>
-  );
-}
-
-function ReplySection({ email }: { email: Email }) {
-  const { saveDraft, sendReply, markDone } = useWorkspace();
-  const [open, setOpen] = useState(email.replyState === "needed");
-  const [text, setText] = useState(email.draft);
-  if (email.sentReply) {
-    return (
-      <div className="reply-sent">
-        <h3>Your reply</h3>
-        <p className="prewrap">{email.sentReply}</p>
-      </div>
-    );
-  }
-  if (!open) {
-    return <button type="button" className="btn" onClick={() => setOpen(true)}>Reply</button>;
-  }
-  return (
-    <div className="reply">
-      <label className="field">
-        Draft response
-        <textarea rows={7} value={text} onChange={(event) => setText(event.target.value)} />
-      </label>
-      <div className="row">
-        <button type="button" className="btn btn-primary" disabled={!text.trim()} onClick={() => sendReply(email.id, text)}>
-          Send
-        </button>
-        <button type="button" className="btn" onClick={() => saveDraft(email.id, text)}>Save as draft</button>
-        {email.replyState === "needed" && (
-          <button type="button" className="btn" onClick={() => markDone(email.id)}>Mark done</button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function EmailCard({ email, expanded, onToggle }: { email: Email; expanded: boolean; onToggle: () => void }) {
-  const { emails, events } = useWorkspace();
-  const event = events.find((candidate) => candidate.id === email.eventId);
-  const original = emails.find((candidate) => candidate.id === email.respondsToId);
+  const failure = [actions.link, actions.unlink, actions.notRelevant, actions.createAndLink].find((action) => action.isError);
   return (
     <article className="card">
       <button type="button" className="card-head" aria-expanded={expanded} onClick={onToggle}>
-        <span className="card-title">{email.subject}</span>
-        <span className="quiet small">{email.from}, {formatDate(email.receivedOn)}</span>
-        <span className="card-summary">{email.summary}</span>
+        <span className="card-title">{item.title}</span>
+        <span className="quiet small">{formatDate(item.occurred_on)}</span>
         <span className="card-tags">
-          <span className="tag">{event ? event.title : email.suggestion}</span>
-          {email.replyState === "needed" && <span className="tag tag-attention">Reply required</span>}
-          {email.replyState === "replied" && <span className="tag">Replied</span>}
-          {email.timeBar?.status === "open" && <span className="tag tag-due">Possible time bar</span>}
+          <span className="tag">{item.event_title ?? (item.tab === "not_relevant" ? "Not relevant" : "No event yet")}</span>
         </span>
       </button>
       {expanded && (
         <div className="card-body">
-          <TimeBarBanner email={email} />
-          {original && (
-            <p className="small">
-              Written in response to <Link to={`/?email=${original.id}`}>{original.subject}</Link>
-            </p>
-          )}
-          <p className="prewrap">{email.body}</p>
-          <EventLinkControl email={email} />
-          <ReplySection email={email} />
+          <p className="prewrap">{item.body || "No details were added."}</p>
+          {failure && <Failed error={failure.error} />}
+          <div className="row">
+            <label className="field">
+              Event
+              <select
+                value={item.event_id ?? ""}
+                onChange={(event) =>
+                  event.target.value
+                    ? actions.link.mutate({ itemId: item.id, eventId: event.target.value })
+                    : actions.unlink.mutate(item.id)
+                }
+              >
+                <option value="">No event</option>
+                {events.map((event) => <option key={event.id} value={event.id}>{event.title}</option>)}
+              </select>
+            </label>
+            <label className="field">
+              New event title
+              <input value={newTitle} onChange={(event) => setNewTitle(event.target.value)} />
+            </label>
+            <button
+              type="button"
+              className="btn"
+              disabled={!newTitle.trim()}
+              onClick={() => actions.createAndLink.mutate({ itemId: item.id, title: newTitle.trim() })}
+            >
+              Create event
+            </button>
+            {item.tab !== "not_relevant" && (
+              <button type="button" className="btn" onClick={() => actions.notRelevant.mutate(item.id)}>Mark not relevant</button>
+            )}
+          </div>
         </div>
       )}
     </article>
   );
 }
 
+function AddItemForm() {
+  const project = useProject();
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [occurredOn, setOccurredOn] = useState(toIso(new Date()));
+  const add = useProjectMutation(project.id, () =>
+    sendJson(projectPath(project.id, "items/"), "POST", { title: title.trim(), body, occurred_on: occurredOn }),
+  );
+  return (
+    <details className="panel add-form">
+      <summary>Add a manual record</summary>
+      <form
+        className="stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          add.mutate(undefined, {
+            onSuccess: () => {
+              setTitle("");
+              setBody("");
+            },
+          });
+        }}
+      >
+        <label className="field">Title<input value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+        <label className="field">Details<textarea rows={3} value={body} onChange={(event) => setBody(event.target.value)} /></label>
+        <label className="field">Date it happened<input type="date" value={occurredOn} onChange={(event) => setOccurredOn(event.target.value)} /></label>
+        {add.isError && <Failed error={add.error} />}
+        <div><button type="submit" className="btn btn-primary" disabled={!title.trim() || !occurredOn}>Add record</button></div>
+      </form>
+    </details>
+  );
+}
+
 export function InboxPage() {
-  const { emails, deadlines, today } = useWorkspace();
+  const project = useProject();
+  const items = useItems(project.id);
+  const events = useEvents(project.id);
+  const brief = useBrief(project.id);
   const [params] = useSearchParams();
-  const target = emails.find((email) => email.id === params.get("email"));
-  const [tab, setTab] = useState<InboxTab>(target ? inboxTab(target) : "action");
-  const [expandedId, setExpandedId] = useState<string | null>(target?.id ?? null);
-  const [lastTarget, setLastTarget] = useState(target?.id);
+  const linkedId = params.get("item");
+  const [chosenTab, setChosenTab] = useState<InboxTab | null>(null);
+  const [expandedId, setExpandedId] = useState(linkedId);
 
-  if (target?.id !== lastTarget) {
-    setLastTarget(target?.id);
-    if (target) {
-      setTab(inboxTab(target));
-      setExpandedId(target.id);
-    }
-  }
+  if (items.isPending) return <Loading />;
+  if (items.isError) return <Failed error={items.error} />;
 
-  const replyCount = emails.filter((email) => email.replyState === "needed").length;
-  const suggestionCount = emails.filter((email) => email.linkState === "undecided").length;
-  const timeBarCount = emails.filter((email) => email.timeBar?.status === "open").length;
-  const nextWeek = addDays(today, 7);
-  const dueCount = deadlines.filter((item) => item.status === "open" && item.dueDate >= today && item.dueDate <= nextWeek).length;
-  const newCount = emails.filter((email) => email.receivedOn === today).length;
-  const counts = (id: InboxTab) => emails.filter((email) => inboxTab(email) === id).length;
-  const visible = emails.filter((email) => inboxTab(email) === tab);
+  const linkedItem = items.data.find((item) => item.id === linkedId);
+  const tab = chosenTab ?? linkedItem?.tab ?? "action";
+  const visible = items.data.filter((item) => item.tab === tab);
 
   return (
     <>
       <h1>Inbox</h1>
       <section className="brief" aria-label="Morning brief">
         <h2>Morning brief</h2>
-        <ul className="brief-list">
-          <li>{newCount} new today</li>
-          <li>Replies needed: {replyCount}</li>
-          <li>Event decisions needed: {suggestionCount}</li>
-          <li>Possible time bars: {timeBarCount}</li>
-          <li>Due in the next 7 days: {dueCount}</li>
-        </ul>
+        {brief.data ? (
+          <ul className="brief-list">
+            <li>{brief.data.new_today} new today</li>
+            <li>Event decisions needed: {brief.data.decisions_needed}</li>
+            <li>Due in the next 7 days: {brief.data.due_soon}</li>
+          </ul>
+        ) : (
+          <p>Loading…</p>
+        )}
       </section>
+      <AddItemForm />
       <div className="tabs" role="tablist" aria-label="Inbox filters">
         {TABS.map(({ id, label }) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} className="tab" onClick={() => setTab(id)}>
-            {label} <span className="quiet">{counts(id)}</span>
+          <button key={id} type="button" role="tab" aria-selected={tab === id} className="tab" onClick={() => setChosenTab(id)}>
+            {label} <span className="quiet">{items.data.filter((item) => item.tab === id).length}</span>
           </button>
         ))}
       </div>
       <div className="stack" role="tabpanel">
-        {visible.length === 0 && <p className="quiet">Nothing here. Emails appear in this tab as their status changes.</p>}
-        {visible.map((email) => (
-          <EmailCard
-            key={email.id}
-            email={email}
-            expanded={expandedId === email.id}
-            onToggle={() => setExpandedId(expandedId === email.id ? null : email.id)}
+        {visible.length === 0 && <p className="quiet">Nothing here. Add a manual record to get started. Outlook emails will appear here once it's connected.</p>}
+        {visible.map((item) => (
+          <ItemCard
+            key={item.id}
+            item={item}
+            events={events.data ?? []}
+            expanded={expandedId === item.id}
+            onToggle={() => setExpandedId(expandedId === item.id ? null : item.id)}
           />
         ))}
       </div>

@@ -161,3 +161,8 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .project-select select { width: 100%; padding: 4px; border-radius: var(--radius); color: var(--ink); background: #fff; }
 .create-project { max-width: 480px; }
 .panel { display: grid; gap: 10px; padding: 16px; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius); }
+
+.add-form { margin-bottom: 14px; }
+.add-form summary { font-weight: 600; cursor: pointer; }
+.add-form[open] summary { margin-bottom: 10px; }
+.add-form input, .add-form textarea { width: 100%; }
