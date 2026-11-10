@@ -3,7 +3,6 @@ import { NavLink, Outlet } from "react-router-dom";
 import { useProjects } from "../api/queries";
 import { useSession, useSignOut } from "../auth/session";
 import { PRODUCT_NAME } from "../brand";
-import { WorkspaceProvider } from "../data/WorkspaceProvider";
 import { CreateProjectPage } from "../pages/CreateProjectPage";
 import { ProjectProvider } from "./ProjectContext";
 import { Failed, Loading } from "./Status";
@@ -52,9 +51,7 @@ export function AppShell() {
   else if (project) {
     content = (
       <ProjectProvider key={project.id} project={project}>
-        <WorkspaceProvider>
-          <Outlet />
-        </WorkspaceProvider>
+        <Outlet />
       </ProjectProvider>
     );
   }
