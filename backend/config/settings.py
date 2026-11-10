@@ -77,3 +77,17 @@ INSTALLED_APPS += ["records"]
 INSTALLED_APPS += ["django.contrib.postgres", "contracts"]
 
 INSTALLED_APPS += ["assistant"]
+
+# Security settings. See the Threadline Security Design document.
+from django.utils.csp import CSP  # noqa: E402
+
+MIDDLEWARE += [
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
+]
+X_FRAME_OPTIONS = "DENY"
+# The API only returns JSON, so its responses never need to load anything.
+SECURE_CSP = {"default-src": [CSP.NONE], "frame-ancestors": [CSP.NONE]}
+SESSION_COOKIE_AGE = 12 * 60 * 60  # 12 hours
+REST_FRAMEWORK["DEFAULT_THROTTLE_CLASSES"] = ["rest_framework.throttling.UserRateThrottle"]
+REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {"user": "600/min"}

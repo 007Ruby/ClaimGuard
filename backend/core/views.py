@@ -7,7 +7,9 @@ from rest_framework.views import APIView
 class HealthView(APIView):
     """Used by the load balancer to check the app can reach its database."""
 
+    authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = []  # A load balancer must never be rate limited.
 
     def get(self, request):
         try:
