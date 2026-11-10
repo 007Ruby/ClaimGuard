@@ -1,0 +1,17 @@
+from django.urls import path
+
+from records import api
+
+urlpatterns = [
+    path("events/", api.EventListView.as_view()),
+    path("events/<uuid:event_id>/", api.EventDetailView.as_view()),
+    path("events/<uuid:event_id>/actions/", api.EventActionView.as_view()),
+    path("events/<uuid:event_id>/deadlines/", api.EventDeadlineView.as_view()),
+    path("deadlines/<uuid:deadline_id>/", api.DeadlineDetailView.as_view()),
+    path("items/", api.ItemListView.as_view()),
+    path("items/<uuid:item_id>/link/", api.ItemLinkView.as_view()),
+    path("items/<uuid:item_id>/unlink/", api.ItemUnlinkView.as_view()),
+    path("items/<uuid:item_id>/not-relevant/", api.ItemNotRelevantView.as_view()),
+    path("brief/", api.BriefView.as_view()),
+    path("calendar/", api.CalendarView.as_view()),
+]
