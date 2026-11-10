@@ -156,3 +156,15 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .panel textarea { width: 100%; resize: vertical; }
 .doc-order { display: grid; gap: 8px; margin: 0; padding-left: 20px; }
 .doc-name { flex: 1 1 160px; overflow-wrap: anywhere; font-weight: 500; }
+
+.project-select { display: grid; gap: 4px; padding: 0 8px; font-size: 13px; color: var(--title-block-soft); }
+.project-select select { width: 100%; padding: 4px; border-radius: var(--radius); color: var(--ink); background: #fff; }
+.create-project { max-width: 480px; }
+.panel { display: grid; gap: 10px; padding: 16px; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius); }
+
+.add-form { margin-bottom: 14px; }
+.add-form summary { font-weight: 600; cursor: pointer; }
+.add-form[open] summary { margin-bottom: 10px; }
+.add-form input, .add-form textarea { width: 100%; }
+
+.member-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }

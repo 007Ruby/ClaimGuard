@@ -1,8 +1,30 @@
+import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
+import { useProjects } from "../api/queries";
 import { useSession, useSignOut } from "../auth/session";
 import { PRODUCT_NAME } from "../brand";
-import { WorkspaceProvider } from "../data/WorkspaceProvider";
-import { SampleBanner } from "./SampleBanner";
+import { CreateProjectPage } from "../pages/CreateProjectPage";
+import { ProjectProvider } from "./ProjectContext";
+import { Failed, Loading } from "./Status";
+
+const STORAGE_KEY = "selected-project";
+
+// Remembering the project is only a convenience, so blocked storage must not break the app.
+function readSelected(): string | null {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function saveSelected(id: string) {
+  try {
+    localStorage.setItem(STORAGE_KEY, id);
+  } catch {
+    // The choice just won't be remembered.
+  }
+}
 
 function EnvelopeIcon() {
   return (
@@ -16,29 +38,56 @@ function EnvelopeIcon() {
 export function AppShell() {
   const session = useSession();
   const signOut = useSignOut();
+  const projects = useProjects();
+  const [selectedId, setSelectedId] = useState(readSelected);
+
+  // An administrator also lists projects they aren't in, but records need membership.
+  const memberProjects = projects.data?.filter((project) => project.my_role !== null) ?? [];
+  const project = memberProjects.find((candidate) => candidate.id === selectedId) ?? memberProjects[0];
+
+  let content = <Loading />;
+  if (projects.isError) content = <Failed error={projects.error} />;
+  else if (projects.isSuccess && !project) content = <CreateProjectPage />;
+  else if (project) {
+    content = (
+      <ProjectProvider key={project.id} project={project}>
+        <Outlet />
+      </ProjectProvider>
+    );
+  }
+
   return (
-    <WorkspaceProvider>
-      <div className="shell">
-        <aside className="sidebar">
-          <div className="brand">{PRODUCT_NAME}</div>
-          <nav className="nav" aria-label="Main">
-            <NavLink to="/" end><EnvelopeIcon /> Inbox</NavLink>
-            <NavLink to="/events">Events</NavLink>
-            <NavLink to="/calendar">Calendar</NavLink>
-            <NavLink to="/chatbot">Chatbot</NavLink>
-            <NavLink to="/settings">Settings</NavLink>
-          </nav>
-          <div className="account">
-            <div>{session.data?.display_name || session.data?.email}</div>
-            <div>{session.data?.company_name}</div>
-            <button type="button" onClick={() => signOut.mutate()}>Sign out</button>
-          </div>
-        </aside>
-        <main className="main">
-          <SampleBanner />
-          <Outlet />
-        </main>
-      </div>
-    </WorkspaceProvider>
+    <div className="shell">
+      <aside className="sidebar">
+        <div className="brand">{PRODUCT_NAME}</div>
+        {memberProjects.length > 1 && project && (
+          <label className="project-select">
+            Project
+            <select
+              value={project.id}
+              onChange={(event) => {
+                saveSelected(event.target.value);
+                setSelectedId(event.target.value);
+              }}
+            >
+              {memberProjects.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
+            </select>
+          </label>
+        )}
+        <nav className="nav" aria-label="Main">
+          <NavLink to="/" end><EnvelopeIcon /> Inbox</NavLink>
+          <NavLink to="/events">Events</NavLink>
+          <NavLink to="/calendar">Calendar</NavLink>
+          <NavLink to="/chatbot">Chatbot</NavLink>
+          <NavLink to="/settings">Settings</NavLink>
+        </nav>
+        <div className="account">
+          <div>{session.data?.display_name || session.data?.email}</div>
+          <div>{session.data?.company_name}</div>
+          <button type="button" onClick={() => signOut.mutate()}>Sign out</button>
+        </div>
+      </aside>
+      <main className="main">{content}</main>
+    </div>
   );
 }

@@ -1,12 +1,13 @@
 import { screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { App } from "../App";
+import { stubApi } from "../test/stubApi";
 import { renderApp } from "../test/render";
 
 afterEach(() => vi.unstubAllGlobals());
 
-function stubMe(status: number, body: unknown = {}) {
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status })));
+function stubMe(status: number) {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status })));
 }
 
 test("a signed-out visitor is sent to sign-in", async () => {
@@ -16,10 +17,12 @@ test("a signed-out visitor is sent to sign-in", async () => {
 });
 
 test("a signed-in user stays in the app", async () => {
-  stubMe(200, { id: "1", email: "a@b.test", display_name: "A", role: "admin", company_name: "Co" });
+  stubApi({
+    "GET /api/auth/me/": { id: "1", email: "a@b.test", display_name: "A", role: "admin", company_name: "Co" },
+    "GET /api/projects/": [],
+  });
   renderApp(<App />, "/");
-  expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
-  expect(screen.queryByRole("link", { name: "Sign in with Microsoft" })).not.toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Create your first project" })).toBeInTheDocument();
 });
 
 test("a server failure shows an error instead of sign-in", async () => {

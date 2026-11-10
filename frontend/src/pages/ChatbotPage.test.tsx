@@ -1,7 +1,14 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { renderPage } from "../test/workspace";
+import { afterEach, beforeEach, vi } from "vitest";
+import { renderInProject as renderPage } from "../test/project";
+import { stubApi } from "../test/stubApi";
 import { ChatbotPage } from "./ChatbotPage";
+
+beforeEach(() => {
+  stubApi({ "GET /api/projects/p1/events/": [{ id: "e1", title: "Drawings delay" }] });
+});
+afterEach(() => vi.unstubAllGlobals());
 
 test("a question appears with an honest not-connected reply", async () => {
   renderPage(<ChatbotPage />);
@@ -25,6 +32,7 @@ test("a prompt fills the question box", async () => {
 
 test("events can be attached once and removed", async () => {
   renderPage(<ChatbotPage />);
+  await screen.findByRole("option", { name: "Drawings delay" });
   const select = screen.getByLabelText("Attach an event");
   await userEvent.selectOptions(select, "Drawings delay");
   await userEvent.selectOptions(select, "Drawings delay");

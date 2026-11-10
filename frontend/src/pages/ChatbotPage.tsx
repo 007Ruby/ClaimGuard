@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useWorkspace } from "../data/WorkspaceProvider";
+import { useEvents } from "../api/queries";
+import { useProject } from "../app/ProjectContext";
 
 const PROMPTS: Record<string, string> = {
   Claim: "Draft a claim for the attached event.",
@@ -17,7 +18,8 @@ interface Message {
 }
 
 export function ChatbotPage() {
-  const { events } = useWorkspace();
+  const project = useProject();
+  const events = useEvents(project.id).data ?? [];
   const [text, setText] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [attached, setAttached] = useState<string[]>([]);

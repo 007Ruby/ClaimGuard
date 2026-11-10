@@ -3,16 +3,17 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
 import { renderApp } from "../test/render";
+import { stubApi } from "../test/stubApi";
 
 const USER = { id: "1", email: "ruby@gulf.test", display_name: "Ruby", role: "admin", company_name: "Gulf" };
+const PROJECT = { id: "p1", name: "Marina", employer_name: "", contractor_name: "", engineer_name: "", my_role: "manager", can_manage: true };
 
 beforeEach(() => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (path: string) =>
-      path.endsWith("/logout/") ? new Response(null, { status: 204 }) : new Response(JSON.stringify(USER)),
-    ),
-  );
+  stubApi({
+    "GET /api/auth/me/": USER,
+    "GET /api/projects/": [PROJECT],
+    "POST /api/auth/logout/": undefined,
+  });
 });
 afterEach(() => vi.unstubAllGlobals());
 

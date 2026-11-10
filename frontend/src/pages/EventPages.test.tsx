@@ -2,16 +2,32 @@ import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import { afterEach, expect, test, vi } from "vitest";
-import { buildTimeline } from "../data/timeline";
-import { createSampleWorkspace } from "../data/sample";
-import { renderPage, TODAY } from "../test/workspace";
+import { renderInProject } from "../test/project";
+import { stubApi } from "../test/stubApi";
 import { EventDetailPage } from "./EventDetailPage";
 import { EventsPage } from "./EventsPage";
 
-afterEach(() => vi.useRealTimers());
+const P = "/api/projects/p1";
+const SUMMARY = [
+  { id: "e1", title: "Drawings delay", description: "", occurred_on: null, status: "open", item_count: 2, last_activity: "2026-11-01T12:00:00Z", next_due: "2026-12-01" },
+  { id: "e2", title: "Façade change", description: "", occurred_on: null, status: "open", item_count: 0, last_activity: null, next_due: null },
+];
+const DETAIL = {
+  id: "e1", title: "Drawings delay", description: "Late drawings", occurred_on: null, status: "open",
+  timeline: [
+    { id: "d1", kind: "deadline", date: "2026-12-01", title: "Give notice", body: "28 calendar days from 2026-11-03.", responds_to_id: null, status: "open" },
+    { id: "a1", kind: "action", date: "2026-11-03", title: "Notice sent", body: "Reference 142", responds_to_id: "m1", status: null },
+    { id: "m1", kind: "manual", date: "2026-11-01", title: "Site note", body: "Original note", responds_to_id: null, status: null },
+  ],
+};
 
-function renderEvents(route: string) {
-  renderPage(
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+function renderAt(route: string) {
+  renderInProject(
     <Routes>
       <Route path="/events" element={<EventsPage />} />
       <Route path="/events/:eventId" element={<EventDetailPage />} />
@@ -20,75 +36,91 @@ function renderEvents(route: string) {
   );
 }
 
-test("the timeline is ordered newest first by occurrence date", () => {
-  const dates = buildTimeline(createSampleWorkspace(TODAY), "ev-drawings").map((entry) => entry.date);
-  expect(dates).toEqual([...dates].sort().reverse());
-});
-
-test("event cards show their item count and next due date", () => {
-  renderEvents("/events");
-  const card = screen.getByRole("link", { name: /Drawings delay/ });
-  expect(within(card).getByText(/5 items/)).toBeInTheDocument();
-  expect(within(card).getByText(/Next due/)).toBeInTheDocument();
+test("cards show the server's summary", async () => {
+  stubApi({ [`GET ${P}/events/`]: SUMMARY });
+  renderAt("/events");
+  const card = await screen.findByRole("link", { name: /Drawings delay/ });
+  expect(within(card).getByText(/2 items/)).toBeInTheDocument();
+  expect(within(card).getByText(/Next due 01 Dec 2026/)).toBeInTheDocument();
 });
 
 test("search filters events", async () => {
-  renderEvents("/events");
-  await userEvent.type(screen.getByLabelText("Search events"), "façade");
-  expect(screen.queryByRole("link", { name: /Drawings delay/ })).not.toBeInTheDocument();
-  expect(screen.getByRole("link", { name: /Façade/ })).toBeInTheDocument();
+  stubApi({ [`GET ${P}/events/`]: SUMMARY });
+  renderAt("/events");
+  await userEvent.type(await screen.findByLabelText("Search events"), "façade");
+  expect(screen.queryByRole("link", { name: /Drawings/ })).not.toBeInTheDocument();
 });
 
 test("creating an event opens it", async () => {
-  renderEvents("/events");
-  await userEvent.type(screen.getByLabelText("New event title"), "Crane outage");
-  await userEvent.click(screen.getByRole("button", { name: "Create event" }));
-  expect(screen.getByRole("heading", { name: "Crane outage" })).toBeInTheDocument();
-  expect(screen.getByText(/Nothing is linked yet/)).toBeInTheDocument();
-});
-
-test("items expand to show their full content", async () => {
-  renderEvents("/events/ev-drawings");
-  expect(screen.queryByText(/GCC-L-0142/)).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: /Notice sent/ }));
-  expect(screen.getByText(/GCC-L-0142/)).toBeInTheDocument();
-});
-
-test("a response link expands the original email", async () => {
-  renderEvents("/events/ev-drawings?item=em-reply");
-  await userEvent.click(screen.getByRole("button", { name: "Level 12 structural drawings" }));
-  expect(screen.getByText(/two weeks later/)).toBeInTheDocument();
-});
-
-test("a deep link expands the item and removes its highlight after two seconds", () => {
-  vi.useFakeTimers();
-  renderEvents("/events/ev-drawings?item=ac-claim");
-  const item = document.getElementById("item-ac-claim");
-  expect(item).toHaveClass("highlighted");
-  expect(screen.getByText(/extension of time/)).toBeInTheDocument();
-  act(() => {
-    vi.advanceTimersByTime(2000);
+  const api = stubApi({
+    [`GET ${P}/events/`]: [],
+    [`POST ${P}/events/`]: { id: "e1" },
+    [`GET ${P}/events/e1/`]: { ...DETAIL, timeline: [] },
   });
+  renderAt("/events");
+  await userEvent.type(await screen.findByLabelText("New event title"), "Crane");
+  await userEvent.click(screen.getByRole("button", { name: "Create event" }));
+  expect(api.sent(`POST ${P}/events/`)).toEqual([{ title: "Crane" }]);
+  expect(await screen.findByText(/Nothing is linked yet/)).toBeInTheDocument();
+});
+
+test("items expand, and response links reveal the original", async () => {
+  stubApi({ [`GET ${P}/events/e1/`]: DETAIL });
+  renderAt("/events/e1");
+  await userEvent.click(await screen.findByRole("button", { name: /Notice sent/ }));
+  expect(screen.getByText("Reference 142")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Site note" }));
+  expect(screen.getByText("Original note")).toBeInTheDocument();
+});
+
+test("a deep link expands the item and removes its highlight after two seconds", async () => {
+  stubApi({ [`GET ${P}/events/e1/`]: DETAIL });
+  renderAt("/events/e1?item=a1");
+  expect(await screen.findByText("Reference 142")).toBeInTheDocument();
+  const item = document.getElementById("item-a1");
+  expect(item).toHaveClass("highlighted");
+  await act(() => new Promise((resolve) => setTimeout(resolve, 2100)));
   expect(item).not.toHaveClass("highlighted");
 });
 
-test("a sent reply appears on the timeline on the day it was sent", () => {
-  const workspace = createSampleWorkspace(TODAY);
-  const email = workspace.emails.find((candidate) => candidate.id === "em-engineer");
-  if (!email) throw new Error("Missing sample email");
-  email.sentReply = "Thanks";
-  email.sentOn = "2026-11-04";
-  const reply = buildTimeline(workspace, "ev-drawings").find((entry) => entry.kind === "reply");
-  expect(reply).toMatchObject({ date: "2026-11-04", respondsToId: "em-engineer" });
+test("an action is sent with its date", async () => {
+  const api = stubApi({ [`GET ${P}/events/e1/`]: DETAIL, [`POST ${P}/events/e1/actions/`]: {} });
+  renderAt("/events/e1");
+  await userEvent.type(await screen.findByLabelText("What happened"), "Letter sent");
+  await userEvent.click(screen.getByRole("button", { name: "Record action" }));
+  expect(api.sent(`POST ${P}/events/e1/actions/`)[0]).toMatchObject({ title: "Letter sent" });
 });
 
-test("an event can be closed and reopened", async () => {
-  renderEvents("/events/ev-drawings");
-  await userEvent.click(screen.getByRole("button", { name: "Close event" }));
-  expect(screen.getByRole("button", { name: "Reopen event" })).toBeInTheDocument();
+test("a due date sends its period and not a calculated date", async () => {
+  const api = stubApi({ [`GET ${P}/events/e1/`]: DETAIL, [`POST ${P}/events/e1/deadlines/`]: {} });
+  renderAt("/events/e1");
+  await userEvent.type(await screen.findByLabelText("Due action"), "Notice");
+  await userEvent.type(screen.getByLabelText("Calendar days"), "28");
+  await userEvent.click(screen.getByRole("button", { name: "Add due date" }));
+  const sent = api.sent(`POST ${P}/events/e1/deadlines/`)[0];
+  expect(sent).toMatchObject({ action: "Notice", period_days: 28 });
+  expect(sent).not.toHaveProperty("due_date");
 });
 
-test("an unknown event shows a way back", () => {
-  renderEvents("/events/nope");
-  expect(screen.getByRole("link", { name: "Go back to Events" })).toBeInTheDocument();
+test("not applicable needs a reason", async () => {
+  const api = stubApi({ [`GET ${P}/events/e1/`]: DETAIL, [`PATCH ${P}/deadlines/d1/`]: {} });
+  renderAt("/events/e1?item=d1");
+  const button = await screen.findByRole("button", { name: "Not applicable" });
+  expect(button).toBeDisabled();
+  await userEvent.type(screen.getByLabelText("Reason it doesn't apply"), "Withdrawn");
+  await userEvent.click(button);
+  expect(api.sent(`PATCH ${P}/deadlines/d1/`)).toEqual([{ status: "not_applicable", status_reason: "Withdrawn" }]);
+});
+
+test("an event can be closed", async () => {
+  const api = stubApi({ [`GET ${P}/events/e1/`]: DETAIL, [`PATCH ${P}/events/e1/`]: {} });
+  renderAt("/events/e1");
+  await userEvent.click(await screen.findByRole("button", { name: "Close event" }));
+  expect(api.sent(`PATCH ${P}/events/e1/`)).toEqual([{ status: "closed" }]);
+});
+
+test("an event the user can't reach shows a way back", async () => {
+  stubApi({});
+  renderAt("/events/nope");
+  expect(await screen.findByRole("link", { name: "Go back to Events" })).toBeInTheDocument();
 });
