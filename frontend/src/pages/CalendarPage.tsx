@@ -1,24 +1,41 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { calendarDay } from "../data/calendar";
-import { formatDate, monthGrid, parseIso } from "../data/dates";
-import { useWorkspace } from "../data/WorkspaceProvider";
+import { useCalendar } from "../api/queries";
+import type { CalendarDay } from "../api/types";
+import { useProject } from "../app/ProjectContext";
+import { Failed, Loading } from "../app/Status";
+import { formatDate, monthGrid, parseIso, toIso } from "../data/dates";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MAX_ITEMS = 3;
+const EMPTY_DAY: CalendarDay = { entries: [], items: [] };
+
+type Entry = CalendarDay["entries"][number];
+
+function entryLink(entry: Entry): string {
+  return entry.kind === "event" ? `/events/${entry.event_id}` : `/events/${entry.event_id}?item=${entry.id}`;
+}
+
+function itemLink(item: CalendarDay["items"][number]): string {
+  return item.event_id ? `/events/${item.event_id}?item=${item.id}` : `/?item=${item.id}`;
+}
 
 export function CalendarPage() {
-  const workspace = useWorkspace();
-  const todayDate = parseIso(workspace.today);
-  const [view, setView] = useState({ year: todayDate.getFullYear(), month: todayDate.getMonth() });
+  const project = useProject();
+  const now = new Date();
+  const today = toIso(now);
+  const [view, setView] = useState({ year: now.getFullYear(), month: now.getMonth() });
   const [selected, setSelected] = useState<string | null>(null);
+  const monthKey = `${view.year}-${String(view.month + 1).padStart(2, "0")}`;
+  const calendar = useCalendar(project.id, monthKey);
 
   const shift = (delta: number) => {
     const next = new Date(view.year, view.month + delta, 1);
     setView({ year: next.getFullYear(), month: next.getMonth() });
   };
   const title = new Date(view.year, view.month, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
-  const selectedDay = selected ? calendarDay(workspace, selected) : null;
+  const dayOf = (date: string) => calendar.data?.[date] ?? EMPTY_DAY;
+  const selectedDay = selected ? dayOf(selected) : null;
 
   return (
     <>
@@ -26,18 +43,21 @@ export function CalendarPage() {
         <h1>{title}</h1>
         <div className="row push-right">
           <button type="button" className="btn" onClick={() => shift(-1)}>Previous month</button>
-          <button type="button" className="btn" onClick={() => setView({ year: todayDate.getFullYear(), month: todayDate.getMonth() })}>Today</button>
+          <button type="button" className="btn" onClick={() => setView({ year: now.getFullYear(), month: now.getMonth() })}>Today</button>
           <button type="button" className="btn" onClick={() => shift(1)}>Next month</button>
         </div>
       </div>
+      {calendar.isPending && <Loading />}
+      {calendar.isError && <Failed error={calendar.error} />}
       <div className="calendar" role="grid" aria-label={title}>
         {WEEKDAYS.map((day) => <div key={day} className="weekday" role="columnheader">{day}</div>)}
         {monthGrid(view.year, view.month).map((date) => {
-          const day = calendarDay(workspace, date);
           const inMonth = parseIso(date).getMonth() === view.month;
+          // The API returns one month, so days from neighbouring months stay empty here.
+          const day = inMonth ? dayOf(date) : EMPTY_DAY;
           const hidden = day.entries.length - MAX_ITEMS;
           const hasDue = day.entries.some((entry) => entry.kind === "due");
-          const classes = ["day", inMonth ? "" : "day-outside", date === workspace.today ? "day-today" : "", hasDue ? "day-has-due" : ""];
+          const classes = ["day", inMonth ? "" : "day-outside", date === today ? "day-today" : "", hasDue ? "day-has-due" : ""];
           return (
             <div key={date} role="gridcell" className={classes.join(" ")}>
               <button
@@ -51,16 +71,14 @@ export function CalendarPage() {
               </button>
               <div className="day-items">
                 {day.entries.slice(0, MAX_ITEMS).map((entry) => (
-                  <Link key={entry.id} to={entry.to} className={entry.kind === "due" ? "day-item day-item-due" : "day-item"}>
+                  <Link key={entry.id} to={entryLink(entry)} className={entry.kind === "due" ? "day-item day-item-due" : "day-item"}>
                     {entry.label}
                   </Link>
                 ))}
-                {hidden > 0 && (
-                  <button type="button" className="linklike small" onClick={() => setSelected(date)}>+{hidden} more</button>
-                )}
-                {day.emails.length > 0 && (
+                {hidden > 0 && <button type="button" className="linklike small" onClick={() => setSelected(date)}>+{hidden} more</button>}
+                {day.items.length > 0 && (
                   <button type="button" className="linklike small email-count" onClick={() => setSelected(date)}>
-                    {day.emails.length} {day.emails.length === 1 ? "email" : "emails"}
+                    {day.items.length} {day.items.length === 1 ? "record" : "records"}
                   </button>
                 )}
               </div>
@@ -71,21 +89,19 @@ export function CalendarPage() {
       {selected && selectedDay && (
         <section className="day-panel" aria-label={`Activity on ${formatDate(selected)}`}>
           <h2>{formatDate(selected)}</h2>
-          {selectedDay.entries.length === 0 && selectedDay.emails.length === 0 && (
-            <p className="quiet">Nothing was recorded on this day.</p>
-          )}
+          {selectedDay.entries.length === 0 && selectedDay.items.length === 0 && <p className="quiet">Nothing was recorded on this day.</p>}
           {selectedDay.entries.length > 0 && (
             <ul>
               {selectedDay.entries.map((entry) => (
-                <li key={entry.id}><Link to={entry.to} className={entry.kind === "due" ? "due-text" : ""}>{entry.label}</Link></li>
+                <li key={entry.id}><Link to={entryLink(entry)} className={entry.kind === "due" ? "due-text" : ""}>{entry.label}</Link></li>
               ))}
             </ul>
           )}
-          {selectedDay.emails.length > 0 && (
+          {selectedDay.items.length > 0 && (
             <>
-              <h3>Emails</h3>
+              <h3>Records</h3>
               <ul>
-                {selectedDay.emails.map((email) => <li key={email.id}><Link to={email.to}>{email.subject}</Link></li>)}
+                {selectedDay.items.map((item) => <li key={item.id}><Link to={itemLink(item)}>{item.title}</Link></li>)}
               </ul>
             </>
           )}
