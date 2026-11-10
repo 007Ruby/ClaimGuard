@@ -166,3 +166,5 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .add-form summary { font-weight: 600; cursor: pointer; }
 .add-form[open] summary { margin-bottom: 10px; }
 .add-form input, .add-form textarea { width: 100%; }
+
+.member-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
