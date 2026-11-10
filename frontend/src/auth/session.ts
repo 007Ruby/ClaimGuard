@@ -9,23 +9,11 @@ export interface CurrentUser {
   company_name: string;
 }
 
-const PREVIEW_USER: CurrentUser = {
-  id: "preview",
-  email: "preview@example.com",
-  display_name: "Preview user",
-  role: "admin",
-  company_name: "Preview company",
-};
-
-export function previewWithoutSignIn(): boolean {
-  return import.meta.env.DEV && import.meta.env.VITE_PREVIEW_WITHOUT_SIGN_IN === "true";
-}
-
 async function fetchSession(): Promise<CurrentUser | null> {
-  if (previewWithoutSignIn()) return PREVIEW_USER;
   try {
     return await api<CurrentUser>("/api/auth/me/");
   } catch (error) {
+    // Signed out is a normal state. Anything else is a real failure.
     if (error instanceof ApiError && error.status === 401) return null;
     throw error;
   }
@@ -39,6 +27,29 @@ export function useSignOut() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => api<void>("/api/auth/logout/", { method: "POST" }),
-    onSuccess: () => queryClient.setQueryData(["session"], null),
+    onSuccess: () => {
+      // Remove all cached records so the next user can't see them.
+      queryClient.setQueryData(["session"], null);
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "session" });
+    },
+  });
+}
+
+export function devSignInEnabled(): boolean {
+  return import.meta.env.DEV && import.meta.env.VITE_DEV_SIGN_IN === "true";
+}
+
+export function useDevSignIn() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (persona: "admin" | "colleague") =>
+      api<void>("/api/auth/dev-sign-in/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ persona }),
+      }),
+    onSuccess: () => {
+      queryClient.clear();
+    },
   });
 }
