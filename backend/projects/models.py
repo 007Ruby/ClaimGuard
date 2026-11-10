@@ -34,3 +34,25 @@ class MailboxConnection(ProjectOwnedModel):
     subscription_id = models.CharField(max_length=200, blank=True)
     delta_token = models.TextField(blank=True)
     token_ref = models.CharField(max_length=500, blank=True, help_text="Reference to the encrypted Outlook token.")
+
+
+class ProjectMembership(CompanyOwnedModel):
+    """The only thing that gives a user access to a project's records."""
+
+    company_parent = "project"
+
+    class Role(models.TextChoices):
+        MANAGER = "manager", "Manager"
+        MEMBER = "member", "Member"
+
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="memberships")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="project_memberships")
+    role = models.CharField(max_length=10, choices=Role.choices, default=Role.MEMBER)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["project", "user"], name="one_membership_per_user")]
+
+    def save(self, *args, **kwargs):
+        if self.user.company_id != self.project.company_id:
+            raise ValueError("Project members must belong to the project's company.")
+        super().save(*args, **kwargs)
