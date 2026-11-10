@@ -34,6 +34,9 @@ class Item(ProjectOwnedModel):
     occurred_at = models.DateTimeField()  # When it happened, which orders the timeline.
     added_at = models.DateTimeField(default=timezone.now)  # When ClaimGuard recorded it.
     responds_to = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="responses")
+    body = models.TextField(blank=True)
+    not_relevant = models.BooleanField(default=False)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
 
     class Meta:
         indexes = [models.Index(fields=["project", "occurred_at"])]
