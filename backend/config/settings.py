@@ -91,3 +91,8 @@ SECURE_CSP = {"default-src": [CSP.NONE], "frame-ancestors": [CSP.NONE]}
 SESSION_COOKIE_AGE = 12 * 60 * 60  # 12 hours
 REST_FRAMEWORK["DEFAULT_THROTTLE_CLASSES"] = ["rest_framework.throttling.UserRateThrottle"]
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {"user": "600/min"}
+
+from config.env import validate_dev_sign_in  # noqa: E402
+
+DEV_SIGN_IN_ENABLED = flag("DJANGO_DEV_SIGN_IN")
+validate_dev_sign_in(DEV_SIGN_IN_ENABLED, DEBUG)
