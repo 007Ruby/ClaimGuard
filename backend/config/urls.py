@@ -5,4 +5,5 @@ from core.views import HealthView
 urlpatterns = [
     path("api/health/", HealthView.as_view()),
     path("api/auth/", include("accounts.urls")),
+    path("api/", include("projects.urls")),
 ]

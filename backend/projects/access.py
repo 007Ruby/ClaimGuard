@@ -1,0 +1,44 @@
+"""The single place that decides whether a user can reach a project's records."""
+from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.views import APIView
+
+from accounts.models import User
+from projects.models import Project, ProjectMembership
+
+
+def get_member_project(user, project_id):
+    """Return the project if the user is a member. Non-members get 404 so it stays hidden."""
+    project = (
+        Project.objects.for_company(user.company)
+        .filter(pk=project_id, memberships__user=user)
+        .first()
+    )
+    if project is None:
+        raise NotFound
+    return project
+
+
+def get_manageable_project(user, project_id):
+    """Return the project if the user can manage it: a project manager or company administrator."""
+    project = Project.objects.for_company(user.company).filter(pk=project_id).first()
+    if project is None:
+        raise NotFound
+    if not can_manage(user, project):
+        if not project.memberships.filter(user=user).exists() and user.role != User.Role.ADMIN:
+            raise NotFound
+        raise PermissionDenied
+    return project
+
+
+def can_manage(user, project):
+    if user.role == User.Role.ADMIN and user.company_id == project.company_id:
+        return True
+    return project.memberships.filter(user=user, role=ProjectMembership.Role.MANAGER).exists()
+
+
+class ProjectAPIView(APIView):
+    """Base view for project records. Subclasses read self.project and inherit the access rule."""
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)  # Authenticates the user first.
+        self.project = get_member_project(request.user, kwargs["project_id"])

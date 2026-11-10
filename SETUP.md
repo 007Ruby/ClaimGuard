@@ -127,3 +127,7 @@ Each migration also turns on row level security for every table as a second laye
 ## Rename the product
 
 Change `frontend/src/brand.ts` and the `<title>` in `frontend/index.html`.
+
+## Sign in without Microsoft
+
+For local development, add `DJANGO_DEV_SIGN_IN=true` to `backend/.env` and `VITE_DEV_SIGN_IN=true` to `frontend/.env.local`. The sign-in page then shows two test users from one company. The backend refuses to start if `DJANGO_DEV_SIGN_IN` is on while `DJANGO_DEBUG` is off.
