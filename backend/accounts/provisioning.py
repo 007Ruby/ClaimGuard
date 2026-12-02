@@ -33,7 +33,7 @@ def provision_user(claims):
     user = User.objects.filter(entra_user_id=user_id, company=company).first()
     if user is None:
         role = User.Role.ADMIN if company_created else User.Role.MEMBER
-        user = User.objects.create_user(user_id, company, email, role=role)
+        user = User.objects.create_user(user_id[:30], company, email, role=role, entra_user_id=user_id)
     elif not user.is_active:
         raise DisabledAccountError
 

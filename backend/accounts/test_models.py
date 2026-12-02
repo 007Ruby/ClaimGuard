@@ -9,7 +9,7 @@ def company(db):
     return Company.objects.create(name="Gulf Contracting", entra_tenant_id="tenant-1")
 
 
-def test_user_has_no_usable_password(company):
+def test_user_without_a_password_cannot_sign_in(company):
     user = User.objects.create_user("oid-1", company, "a@gulf.test")
     assert not user.has_usable_password()
 
