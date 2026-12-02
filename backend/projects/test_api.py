@@ -63,25 +63,20 @@ def test_manager_edit_is_audited(manager_api, project):
 
 
 def test_manager_adds_same_company_member(manager_api, project, colleague):
-    response = manager_api.post(url(project, "members/"), {"user_id": str(colleague.pk)}, format="json")
+    response = manager_api.post(url(project, "members/"), {"username": colleague.username}, format="json")
     assert response.status_code == 201
     assert api_client(colleague).get(url(project)).status_code == 200
 
 
-def test_other_companys_user_cannot_be_added(manager_api, project, other_project):
-    response = manager_api.post(url(project, "members/"), {"user_id": str(other_project.owner.pk)}, format="json")
-    assert response.status_code == 400
-
-
 def test_adding_twice_is_refused(manager_api, project, colleague):
-    manager_api.post(url(project, "members/"), {"user_id": str(colleague.pk)}, format="json")
-    response = manager_api.post(url(project, "members/"), {"user_id": str(colleague.pk)}, format="json")
+    manager_api.post(url(project, "members/"), {"username": colleague.username}, format="json")
+    response = manager_api.post(url(project, "members/"), {"username": colleague.username}, format="json")
     assert response.status_code == 400
 
 
 def test_member_cannot_add_members(manager_api, project, colleague, other_project):
     ProjectMembership.objects.create(project=project, user=colleague)
-    response = api_client(colleague).post(url(project, "members/"), {"user_id": str(colleague.pk)}, format="json")
+    response = api_client(colleague).post(url(project, "members/"), {"username": colleague.username}, format="json")
     assert response.status_code == 403
 
 
@@ -95,11 +90,6 @@ def test_removed_member_loses_access(manager_api, project, colleague):
     assert manager_api.delete(url(project, f"members/{membership.pk}/")).status_code == 204
     assert api_client(colleague).get(url(project)).status_code == 404
     assert AuditLog.objects.filter(action="project.member_removed").exists()
-
-
-def test_company_users_are_limited_to_own_company(manager_api, colleague, other_project):
-    emails = [item["email"] for item in manager_api.get("/api/company-users/").json()]
-    assert sorted(emails) == ["colleague@gulf.test", "ruby@gulf.test"]
 
 
 def test_changing_data_requires_a_csrf_token(user):

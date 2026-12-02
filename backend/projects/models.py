@@ -53,6 +53,8 @@ class ProjectMembership(CompanyOwnedModel):
         constraints = [models.UniqueConstraint(fields=["project", "user"], name="one_membership_per_user")]
 
     def save(self, *args, **kwargs):
-        if self.user.company_id != self.project.company_id:
+        from projects.policy import can_join
+
+        if not can_join(self.user, self.project):
             raise ValueError("Project members must belong to the project's company.")
         super().save(*args, **kwargs)

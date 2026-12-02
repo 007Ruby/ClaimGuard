@@ -1,4 +1,3 @@
-from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -12,9 +11,11 @@ from projects.serializers import AddMemberSerializer, MembershipSerializer, Proj
 
 class ProjectListView(APIView):
     def get(self, request):
-        projects = Project.objects.for_company(request.user.company)
-        if request.user.role != User.Role.ADMIN:
-            projects = projects.filter(memberships__user=request.user)
+        # Projects the user belongs to, from any company. Administrators also see their company's.
+        projects = Project.objects.filter(memberships__user=request.user)
+        if request.user.role == User.Role.ADMIN:
+            projects = projects | Project.objects.for_company(request.user.company)
+        projects = projects.distinct()
         serializer = ProjectSerializer(projects.order_by("name"), many=True, context={"request": request})
         return Response(serializer.data)
 
@@ -46,7 +47,7 @@ class MemberListView(APIView):
 
     def post(self, request, project_id):
         project = get_manageable_project(request.user, project_id)
-        context = {"company": request.user.company}
+        context = {"project": project}
         serializer = AddMemberSerializer(data=request.data, context=context)
         serializer.is_valid(raise_exception=True)
         membership = services.add_member(
@@ -61,16 +62,3 @@ class MemberDetailView(APIView):
         membership = get_object_or_404(ProjectMembership, pk=membership_id, project=project)
         services.remove_member(request.user, membership)
         return Response(status=204)
-
-
-class CompanyUsersView(APIView):
-    """People who could be added to a project, limited to the user's own company."""
-
-    def get(self, request):
-        users = get_user_model().objects.filter(company=request.user.company, is_active=True)
-        return Response(
-            [
-                {"id": str(user.id), "display_name": user.display_name, "email": user.email}
-                for user in users.order_by("display_name")
-            ]
-        )
