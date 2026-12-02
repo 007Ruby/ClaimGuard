@@ -55,9 +55,6 @@ MIDDLEWARE += [
 ]
 
 FRONTEND_URL = required("FRONTEND_URL")
-MICROSOFT_CLIENT_ID = required("MICROSOFT_CLIENT_ID")
-MICROSOFT_CLIENT_SECRET = required("MICROSOFT_CLIENT_SECRET")
-MICROSOFT_REDIRECT_URI = f"{FRONTEND_URL}/api/auth/microsoft/callback/"
 
 CSRF_TRUSTED_ORIGINS = [FRONTEND_URL]
 SESSION_COOKIE_SAMESITE = "Lax"
@@ -92,7 +89,17 @@ SESSION_COOKIE_AGE = 12 * 60 * 60  # 12 hours
 REST_FRAMEWORK["DEFAULT_THROTTLE_CLASSES"] = ["rest_framework.throttling.UserRateThrottle"]
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {"user": "600/min"}
 
-from config.env import validate_dev_sign_in  # noqa: E402
+# Passwords. PBKDF2-SHA256 with a random salt per password is Django's default.
+# It's listed here so the choice is visible. Django adds iterations in newer versions
+# and upgrades each stored hash the next time that user signs in.
+PASSWORD_HASHERS = ["django.contrib.auth.hashers.PBKDF2PasswordHasher"]
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 10}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"].update({"auth": "20/min", "login_username": "5/min"})
 
-DEV_SIGN_IN_ENABLED = flag("DJANGO_DEV_SIGN_IN")
-validate_dev_sign_in(DEV_SIGN_IN_ENABLED, DEBUG)
+# See projects/policy.py. False limits project members to the project's company.
+PROJECT_MEMBERS_FROM_ANY_COMPANY = True

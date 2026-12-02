@@ -12,15 +12,10 @@ export interface Project {
 export interface Member {
   id: string;
   user_id: string;
+  username: string;
   display_name: string;
   email: string;
   role: "manager" | "member";
-}
-
-export interface CompanyUser {
-  id: string;
-  display_name: string;
-  email: string;
 }
 
 export interface EventSummary {

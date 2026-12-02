@@ -82,7 +82,7 @@ export function AppShell() {
           <NavLink to="/settings">Settings</NavLink>
         </nav>
         <div className="account">
-          <div>{session.data?.display_name || session.data?.email}</div>
+          <div>{session.data?.display_name || session.data?.username}</div>
           <div>{session.data?.company_name}</div>
           <button type="button" onClick={() => signOut.mutate()}>Sign out</button>
         </div>

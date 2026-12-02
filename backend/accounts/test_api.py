@@ -26,6 +26,7 @@ def test_me_returns_the_current_user_and_csrf_cookie(user):
     assert response.status_code == 200
     assert response.json() == {
         "id": str(user.id),
+        "username": "oid-1",
         "email": "ruby@gulf.test",
         "display_name": "Ruby",
         "role": "admin",

@@ -9,7 +9,8 @@ class Company(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=200)
-    entra_tenant_id = models.CharField(max_length=64, unique=True)
+    # Kept for a later return to Microsoft sign-in. Empty for username accounts.
+    entra_tenant_id = models.CharField(max_length=64, unique=True, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -19,12 +20,24 @@ class Company(models.Model):
         return self.name
 
 
+def normalize_username(username):
+    """Usernames are case-insensitive, so "Ruby" and "ruby" are the same account."""
+    return username.strip().lower()
+
+
 class UserManager(BaseUserManager):
-    def create_user(self, entra_user_id, company, email="", **extra_fields):
-        user = self.model(entra_user_id=entra_user_id, company=company, email=email, **extra_fields)
-        user.set_unusable_password()  # Users only ever sign in through Microsoft.
+    def create_user(self, username, company, email="", password=None, **extra_fields):
+        user = self.model(username=normalize_username(username), company=company, email=email, **extra_fields)
+        # set_password stores a salted PBKDF2 hash. No password means the account can't sign in.
+        if password:
+            user.set_password(password)
+        else:
+            user.set_unusable_password()
         user.save(using=self._db)
         return user
+
+    def get_by_natural_key(self, username):
+        return self.get(username=normalize_username(username))
 
 
 class User(AbstractBaseUser):
@@ -34,7 +47,9 @@ class User(AbstractBaseUser):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="users")
-    entra_user_id = models.CharField(max_length=64, unique=True)
+    username = models.CharField(max_length=30, unique=True)
+    # Kept for a later return to Microsoft sign-in. Empty for username accounts.
+    entra_user_id = models.CharField(max_length=64, unique=True, null=True, blank=True)
     email = models.EmailField(blank=True)
     display_name = models.CharField(max_length=200, blank=True)
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.MEMBER)
@@ -43,7 +58,7 @@ class User(AbstractBaseUser):
 
     objects = UserManager()
 
-    USERNAME_FIELD = "entra_user_id"
+    USERNAME_FIELD = "username"
 
     def __str__(self):
-        return self.email or self.entra_user_id
+        return self.username

@@ -1,4 +1,5 @@
 """The single place that decides whether a user can reach a project's records."""
+from django.db import models
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.views import APIView
 
@@ -7,12 +8,11 @@ from projects.models import Project, ProjectMembership
 
 
 def get_member_project(user, project_id):
-    """Return the project if the user is a member. Non-members get 404 so it stays hidden."""
-    project = (
-        Project.objects.for_company(user.company)
-        .filter(pk=project_id, memberships__user=user)
-        .first()
-    )
+    """Return the project if the user is a member. Non-members get 404 so it stays hidden.
+
+    Membership alone decides access, because members may come from other companies.
+    """
+    project = Project.objects.filter(pk=project_id, memberships__user=user).first()
     if project is None:
         raise NotFound
     return project
@@ -20,7 +20,9 @@ def get_member_project(user, project_id):
 
 def get_manageable_project(user, project_id):
     """Return the project if the user can manage it: a project manager or company administrator."""
-    project = Project.objects.for_company(user.company).filter(pk=project_id).first()
+    project = Project.objects.filter(pk=project_id).filter(
+        models.Q(company=user.company) | models.Q(memberships__user=user)
+    ).distinct().first()
     if project is None:
         raise NotFound
     if not can_manage(user, project):

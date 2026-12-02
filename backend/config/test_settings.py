@@ -12,9 +12,12 @@ DATABASES = {
 }
 
 FRONTEND_URL = "http://frontend.test"
-MICROSOFT_CLIENT_ID = "test-client"
-MICROSOFT_CLIENT_SECRET = "test-secret"
-MICROSOFT_REDIRECT_URI = "http://frontend.test/api/auth/microsoft/callback/"
 
-# Tests make many requests quickly. test_security.py checks throttling directly.
-REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {"user": "100000/min"}  # noqa: F405
+# Tests make many requests quickly. Throttling tests set their own low limits.
+REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {  # noqa: F405
+    "user": "100000/min",
+    "auth": "100000/min",
+    "login_username": "100000/min",
+}
+# Hashing is deliberately slow. Tests use one fast round, never production.
+PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]

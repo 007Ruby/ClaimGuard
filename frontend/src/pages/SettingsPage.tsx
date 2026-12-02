@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { projectPath, useCompanyUsers, useMembers, useNotes, useProjectMutation } from "../api/queries";
+import { projectPath, useMembers, useNotes, useProjectMutation } from "../api/queries";
 import type { Note, Project } from "../api/types";
 import { useProject } from "../app/ProjectContext";
 import { Failed } from "../app/Status";
@@ -41,16 +41,14 @@ function ProjectDetails({ project }: { project: Project }) {
 
 function Members({ project }: { project: Project }) {
   const members = useMembers(project.id);
-  const users = useCompanyUsers();
-  const [userId, setUserId] = useState("");
+  const [username, setUsername] = useState("");
   const [role, setRole] = useState("member");
   const add = useProjectMutation(project.id, () =>
-    sendJson(projectPath(project.id, "members/"), "POST", { user_id: userId, role }),
+    sendJson(projectPath(project.id, "members/"), "POST", { username: username.trim(), role }),
   );
   const remove = useProjectMutation(project.id, (membershipId: string) =>
     sendJson(projectPath(project.id, `members/${membershipId}/`), "DELETE"),
   );
-  const candidates = users.data?.filter((user) => !members.data?.some((member) => member.user_id === user.id)) ?? [];
   return (
     <section className="panel" aria-label="Project members">
       <h2>Project members</h2>
@@ -58,19 +56,16 @@ function Members({ project }: { project: Project }) {
       <ul className="member-list">
         {members.data?.map((member) => (
           <li key={member.id} className="row">
-            <span className="doc-name">{member.display_name || member.email} ({member.role})</span>
-            <button type="button" className="btn" aria-label={`Remove ${member.display_name || member.email}`} onClick={() => remove.mutate(member.id)}>Remove</button>
+            <span className="doc-name">{member.username} ({member.role})</span>
+            <button type="button" className="btn" aria-label={`Remove ${member.username}`} onClick={() => remove.mutate(member.id)}>Remove</button>
           </li>
         ))}
       </ul>
       {remove.isError && <Failed error={remove.error} />}
       <div className="row">
         <label className="field">
-          Add a person
-          <select value={userId} onChange={(event) => setUserId(event.target.value)}>
-            <option value="">Choose a person</option>
-            {candidates.map((user) => <option key={user.id} value={user.id}>{user.display_name || user.email}</option>)}
-          </select>
+          Username to add
+          <input value={username} onChange={(event) => setUsername(event.target.value)} />
         </label>
         <label className="field">
           Role
@@ -82,14 +77,14 @@ function Members({ project }: { project: Project }) {
         <button
           type="button"
           className="btn"
-          disabled={!userId}
-          onClick={() => add.mutate(undefined, { onSuccess: () => setUserId("") })}
+          disabled={!username.trim()}
+          onClick={() => add.mutate(undefined, { onSuccess: () => setUsername("") })}
         >
           Add member
         </button>
       </div>
       {add.isError && <Failed error={add.error} />}
-      <p className="quiet small">People appear here after they've signed in once with your company's Microsoft accounts.</p>
+      <p className="quiet small">Ask the person for their username. They need to have created an account first.</p>
     </section>
   );
 }
