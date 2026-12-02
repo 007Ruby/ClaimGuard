@@ -7,11 +7,7 @@ import { SettingsPage } from "./SettingsPage";
 
 const P = "/api/projects/p1";
 const BASE = {
-  [`GET ${P}/members/`]: [{ id: "m1", user_id: "u1", display_name: "Ruby", email: "r@x.test", role: "manager" }],
-  "GET /api/company-users/": [
-    { id: "u1", display_name: "Ruby", email: "r@x.test" },
-    { id: "u2", display_name: "Sam", email: "s@x.test" },
-  ],
+  [`GET ${P}/members/`]: [{ id: "m1", user_id: "u1", username: "ruby", display_name: "Ruby", email: "", role: "manager" }],
   [`GET ${P}/notes/`]: [{ id: "n1", note_type: "preference", text: "Be brief" }],
 };
 
@@ -34,18 +30,6 @@ test("a member can't edit details or see member management", () => {
   expect(screen.queryByRole("region", { name: "Project members" })).not.toBeInTheDocument();
 });
 
-test("a manager adds someone who isn't a member yet", async () => {
-  const api = stubApi({ ...BASE, [`POST ${P}/members/`]: {} });
-  renderInProject(<SettingsPage />);
-  await screen.findByText("Ruby (manager)");
-  const select = screen.getByLabelText("Add a person");
-  await screen.findByRole("option", { name: "Sam" });
-  expect(screen.queryByRole("option", { name: "Ruby" })).not.toBeInTheDocument();
-  await userEvent.selectOptions(select, "Sam");
-  await userEvent.click(screen.getByRole("button", { name: "Add member" }));
-  expect(api.sent(`POST ${P}/members/`)).toEqual([{ user_id: "u2", role: "member" }]);
-});
-
 test("removing the last manager shows the server's message", async () => {
   vi.stubGlobal(
     "fetch",
@@ -56,7 +40,7 @@ test("removing the last manager shows the server's message", async () => {
     }),
   );
   renderInProject(<SettingsPage />);
-  await userEvent.click(await screen.findByRole("button", { name: "Remove Ruby" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Remove ruby" }));
   expect(await screen.findByText("A project needs at least one manager.")).toBeInTheDocument();
 });
 

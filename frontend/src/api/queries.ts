@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
-import type { Brief, CalendarMonth, CompanyUser, EventDetail, EventSummary, Item, Member, Note, Project } from "./types";
+import type { Brief, CalendarMonth, EventDetail, EventSummary, Item, Member, Note, Project } from "./types";
 
 export const projectPath = (projectId: string, suffix = "") => `/api/projects/${projectId}/${suffix}`;
 
@@ -12,7 +12,6 @@ function useProjectQuery<T>(projectId: string, suffix: string) {
 }
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: () => api<Project[]>("/api/projects/") });
-export const useCompanyUsers = () => useQuery({ queryKey: ["company-users"], queryFn: () => api<CompanyUser[]>("/api/company-users/") });
 export const useMembers = (projectId: string) => useProjectQuery<Member[]>(projectId, "members/");
 export const useEvents = (projectId: string) => useProjectQuery<EventSummary[]>(projectId, "events/");
 export const useEvent = (projectId: string, eventId: string) => useProjectQuery<EventDetail>(projectId, `events/${eventId}/`);
