@@ -21,3 +21,6 @@ REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {  # noqa: F405
 }
 # Hashing is deliberately slow. Tests use one fast round, never production.
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+# Tests never call a real AI service.
+AI_PROVIDER = "fake"

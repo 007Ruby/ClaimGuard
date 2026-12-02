@@ -1,0 +1,52 @@
+from django.db import transaction
+from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.response import Response
+
+from audit.services import record_audit
+from contracts.models import ContractDocumentVersion, ContractPart
+from projects.access import ProjectAPIView, can_manage
+
+
+class PartSerializer(serializers.ModelSerializer):
+    document = serializers.CharField(source="document.title")
+
+    class Meta:
+        model = ContractPart
+        fields = ["id", "name", "document", "precedence_rank"]
+
+
+class ContractView(ProjectAPIView):
+    def get(self, request, project_id):
+        parts = ContractPart.objects.filter(project=self.project).select_related("document")
+        versions = ContractDocumentVersion.objects.filter(document__project=self.project).exclude(
+            processing_status=ContractDocumentVersion.ProcessingStatus.SUPERSEDED
+        )
+        return Response(
+            {
+                "parts": PartSerializer(parts.order_by("precedence_rank", "document__title", "position"), many=True).data,
+                "documents": [
+                    {"title": v.document.title, "version": v.version, "status": v.processing_status, "error": v.processing_error}
+                    for v in versions.select_related("document")
+                ],
+                "can_manage": can_manage(request.user, self.project),
+            }
+        )
+
+
+class PartOrderView(ProjectAPIView):
+    """Set the priority order. Listed parts get ranks 1, 2, 3 and so on. Unlisted parts become unconfirmed."""
+
+    @transaction.atomic
+    def post(self, request, project_id):
+        if not can_manage(request.user, self.project):
+            raise PermissionDenied
+        ids = request.data.get("part_ids")
+        parts = {str(part.pk): part for part in ContractPart.objects.filter(project=self.project)}
+        if not isinstance(ids, list) or len(set(ids)) != len(ids) or not set(ids) <= set(parts):
+            raise ValidationError({"part_ids": "List each of this project's parts at most once."})
+        ContractPart.objects.filter(project=self.project).update(precedence_rank=None, rank_confirmed_by=None)
+        for rank, part_id in enumerate(ids, start=1):
+            ContractPart.objects.filter(pk=part_id).update(precedence_rank=rank, rank_confirmed_by=request.user)
+        record_audit(request.user, "contract.priority_set", self.project, order=[parts[part_id].name for part_id in ids])
+        return Response(status=204)

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
-import type { Brief, CalendarMonth, EventDetail, EventSummary, Item, Member, Note, Project } from "./types";
+import type { Brief, CalendarMonth, ContractSummary, EventDetail, EventSummary, Item, Member, Note, Project } from "./types";
 
 export const projectPath = (projectId: string, suffix = "") => `/api/projects/${projectId}/${suffix}`;
 
@@ -18,6 +18,7 @@ export const useEvent = (projectId: string, eventId: string) => useProjectQuery<
 export const useItems = (projectId: string) => useProjectQuery<Item[]>(projectId, "items/");
 export const useBrief = (projectId: string) => useProjectQuery<Brief>(projectId, "brief/");
 export const useCalendar = (projectId: string, month: string) => useProjectQuery<CalendarMonth>(projectId, `calendar/?month=${month}`);
+export const useContract = (projectId: string) => useProjectQuery<ContractSummary>(projectId, "contract/");
 export const useNotes = (projectId: string) => useProjectQuery<Note[]>(projectId, "notes/");
 
 /** Runs a change, then refreshes every page's data for the project. */

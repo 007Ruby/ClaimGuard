@@ -70,6 +70,19 @@ export interface CalendarDay {
 
 export type CalendarMonth = Record<string, CalendarDay>;
 
+export interface ContractPart {
+  id: string;
+  name: string;
+  document: string;
+  precedence_rank: number | null;
+}
+
+export interface ContractSummary {
+  parts: ContractPart[];
+  documents: { title: string; version: number; status: string; error: string }[];
+  can_manage: boolean;
+}
+
 export interface Note {
   id: string;
   note_type: "preference" | "contract_statement";

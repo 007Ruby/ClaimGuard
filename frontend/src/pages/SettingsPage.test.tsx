@@ -36,7 +36,8 @@ test("removing the last manager shows the server's message", async () => {
     vi.fn(async (path: string, init?: RequestInit) => {
       if (init?.method === "DELETE") return new Response(JSON.stringify({ detail: "A project needs at least one manager." }), { status: 400 });
       const data = (BASE as Record<string, unknown>)[`GET ${path}`];
-      return new Response(JSON.stringify(data ?? []));
+      const found = data;
+      return found === undefined ? new Response(null, { status: 404 }) : new Response(JSON.stringify(found));
     }),
   );
   renderInProject(<SettingsPage />);
