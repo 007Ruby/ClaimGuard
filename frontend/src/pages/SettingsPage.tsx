@@ -4,6 +4,7 @@ import type { Note, Project } from "../api/types";
 import { useProject } from "../app/ProjectContext";
 import { Failed } from "../app/Status";
 import { sendJson } from "../lib/api";
+import { ContractPriority } from "./ContractPriority";
 
 function ProjectDetails({ project }: { project: Project }) {
   const [fields, setFields] = useState({
@@ -123,6 +124,7 @@ export function SettingsPage() {
       <h1>Settings</h1>
       <ProjectDetails project={project} />
       {project.can_manage && <Members project={project} />}
+      <ContractPriority projectId={project.id} />
       <section className="panel" aria-label="Chatbot notes">
         <h2>Chatbot notes</h2>
         <NoteGroup type="preference" label="Preferences, private to you" notes={notes.filter((note) => note.note_type === "preference")} projectId={project.id} />

@@ -29,7 +29,8 @@ test("an unknown username shows the server's message", async () => {
       if (init?.method === "POST") {
         return new Response(JSON.stringify({ username: ["No account with this username can be added."] }), { status: 400 });
       }
-      return new Response(JSON.stringify((BASE as Record<string, unknown>)[`GET ${path}`] ?? []));
+      const found = (BASE as Record<string, unknown>)[`GET ${path}`];
+      return found === undefined ? new Response(null, { status: 404 }) : new Response(JSON.stringify(found));
     }),
   );
   renderInProject(<SettingsPage />);
