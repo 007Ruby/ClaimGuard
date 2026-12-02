@@ -129,7 +129,7 @@ export function SettingsPage() {
         <h2>Chatbot notes</h2>
         <NoteGroup type="preference" label="Preferences, private to you" notes={notes.filter((note) => note.note_type === "preference")} projectId={project.id} />
         <NoteGroup type="contract_statement" label="Contract statements, shared with this project" notes={notes.filter((note) => note.note_type === "contract_statement")} projectId={project.id} />
-        <p className="quiet small">Notes are saved now, and the chatbot will use them once it's connected.</p>
+        <p className="quiet small">The chatbot reads your preferences and everyone's contract statements with every question.</p>
       </section>
       <section className="panel" aria-label="Not available yet">
         <h2>Coming later</h2>

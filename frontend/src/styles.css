@@ -168,3 +168,14 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .add-form input, .add-form textarea { width: 100%; }
 
 .member-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+
+.chat-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; }
+.chat-threads { display: grid; align-content: start; gap: 8px; }
+.chat-threads ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.thread { width: 100%; padding: 6px 8px; border: 0; border-radius: var(--radius); background: none; text-align: left; font-size: 13px; cursor: pointer; overflow-wrap: anywhere; }
+.thread:hover { background: var(--line-tint); }
+.thread.active { background: var(--line-tint); font-weight: 600; }
+.cite { padding: 0 2px; border: 0; background: var(--line-tint); color: var(--line); font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; border-radius: 2px; }
+.cite-excerpt { display: grid; gap: 4px; margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid var(--line); background: var(--sheet); font-size: 14px; }
+.notice-ok { padding: 8px 12px; border-left: 3px solid var(--ok); background: #eaf4ef; font-size: 14px; }
+@media (max-width: 760px) { .chat-layout { grid-template-columns: minmax(0, 1fr); } }
