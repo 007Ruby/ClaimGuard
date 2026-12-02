@@ -1,0 +1,90 @@
+from datetime import date
+
+import pytest
+from rest_framework.exceptions import ValidationError
+
+from assistant.chat import ask
+from assistant.models import ChatMessage, Citation
+from assistant.services import create_note, delete_note
+from core.ai import FakeProvider
+from records import services
+from records.models import DocumentVersion, Item
+
+
+class ScriptedProvider(FakeProvider):
+    def __init__(self, answer):
+        self.answer = answer
+        self.calls = []
+
+    def complete(self, instructions, input):
+        self.calls.append({"instructions": instructions, "input": input})
+        return self.answer
+
+
+@pytest.fixture
+def event(project, user):
+    event = services.create_event(user, project, title="Late drawings")
+    item = services.create_manual_item(user, project, "RFI-023", "Drawings outstanding", date(2026, 10, 1))
+    services.link_item(user, item, event)
+    return event
+
+
+def test_answer_and_question_are_saved_in_a_new_thread(project, user, event):
+    thread, reply, draft = ask(user, project, ScriptedProvider("See [E1]."), "What is late?")
+    assert [m.role for m in thread.messages.order_by("created_at")] == ["user", "assistant"]
+    assert thread.title == "What is late?" and draft is None
+
+
+def test_cited_keys_become_citations_and_unknown_keys_are_ignored(project, user, event):
+    _, reply, _ = ask(user, project, ScriptedProvider("Late [E1] and [I1], see [C99]."), "x", event_ids=[event.pk])
+    citations = {c.key: c for c in reply.citations.all()}
+    assert set(citations) == {"E1", "I1"}
+    assert citations["E1"].event == event
+    assert citations["I1"].excerpt == "Drawings outstanding"
+
+
+def test_a_skill_saves_a_draft_to_the_event(project, user, event):
+    _, _, draft = ask(user, project, ScriptedProvider("Dear Sir"), "Draft it", skill_key="rfi", event_ids=[event.pk])
+    assert draft.type == Item.Type.DOCUMENT and draft.title == "Request for information (draft)"
+    assert draft.event_links.get().event == event
+    assert DocumentVersion.objects.get(item=draft).kind == "rfi"
+
+
+def test_a_skill_needs_exactly_one_event(project, user, event):
+    with pytest.raises(ValidationError):
+        ask(user, project, ScriptedProvider("x"), "Draft it", skill_key="rfi")
+
+
+def test_unknown_skill_is_refused(project, user):
+    with pytest.raises(ValidationError):
+        ask(user, project, ScriptedProvider("x"), "x", skill_key="poem")
+
+
+def test_another_projects_event_is_refused(project, user, other_project):
+    foreign = services.create_event(other_project.owner, other_project, title="Foreign")
+    with pytest.raises(ValidationError):
+        ask(user, project, ScriptedProvider("x"), "x", event_ids=[foreign.pk])
+    assert not ChatMessage.objects.exists()
+
+
+def test_earlier_messages_are_sent_as_conversation(project, user, event):
+    provider = ScriptedProvider("First answer")
+    thread, _, _ = ask(user, project, provider, "First question")
+    ask(user, project, provider, "Second question", thread=thread)
+    assert "First question" in provider.calls[1]["input"] and "First answer" in provider.calls[1]["input"]
+
+
+def test_skill_instructions_and_preferences_reach_the_model(project, user, event):
+    create_note(user, project, "preference", "Sign as Contracts Manager")
+    provider = ScriptedProvider("x")
+    ask(user, project, provider, "Draft", skill_key="follow_up", event_ids=[event.pk])
+    assert "YOUR TASK: FOLLOW-UP" in provider.calls[0]["instructions"]
+    assert "Sign as Contracts Manager" in provider.calls[0]["instructions"]
+
+
+def test_a_citation_survives_its_source_being_deleted(project, user):
+    note = create_note(user, project, "contract_statement", "Notices by hand")
+    _, reply, _ = ask(user, project, ScriptedProvider("Per [N1]."), "How are notices given?")
+    delete_note(user, note)
+    citation = Citation.objects.get(chat_message=reply)
+    assert citation.note is None and citation.excerpt == "Notices by hand"
