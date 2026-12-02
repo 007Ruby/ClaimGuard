@@ -100,6 +100,8 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"].update({"auth": "20/min", "login_username": "5/min"})
+# Each chat message costs money with the AI provider.
+REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["chat"] = "20/min"
 
 # See projects/policy.py. False limits project members to the project's company.
 PROJECT_MEMBERS_FROM_ANY_COMPANY = True

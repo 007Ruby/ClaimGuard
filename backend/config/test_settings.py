@@ -18,6 +18,7 @@ REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {  # noqa: F405
     "user": "100000/min",
     "auth": "100000/min",
     "login_username": "100000/min",
+    "chat": "100000/min",
 }
 # Hashing is deliberately slow. Tests use one fast round, never production.
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
