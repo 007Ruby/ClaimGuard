@@ -22,7 +22,11 @@ async function readError(response: Response): Promise<string | undefined> {
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = init.method ?? "GET";
   const headers = new Headers(init.headers);
-  if (method !== "GET") headers.set("X-CSRFToken", csrfToken());
+  if (method !== "GET") {
+    // A signed-out browser has no CSRF cookie yet, so fetch one first.
+    if (!csrfToken()) await fetch("/api/auth/csrf/", { credentials: "same-origin" });
+    headers.set("X-CSRFToken", csrfToken());
+  }
   const response = await fetch(path, { ...init, headers, credentials: "same-origin" });
   if (!response.ok) throw new ApiError(response.status, await readError(response));
   const text = await response.text();

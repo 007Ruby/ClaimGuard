@@ -4,5 +4,5 @@ import { renderApp } from "./test/render";
 
 test("the sign-in page renders without an account check", () => {
   renderApp(<App />, "/sign-in");
-  expect(screen.getByRole("link", { name: "Sign in with Microsoft" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
 });
