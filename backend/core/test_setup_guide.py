@@ -10,3 +10,8 @@ def test_setup_guide_mentions_every_environment_variable():
     assert names
     for name in names:
         assert name in guide, f"{name} is missing from SETUP.md"
+
+
+def test_setup_guide_explains_the_chatbot_without_a_key():
+    guide = (ROOT / "SETUP.md").read_text()
+    assert "AI_PROVIDER=fake" in guide and "Nothing is ever sent" in guide
