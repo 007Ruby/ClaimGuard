@@ -111,3 +111,7 @@ Each migration also turns on row level security for every table as a second laye
 ## Rename the product
 
 Change `frontend/src/brand.ts` and the `<title>` in `frontend/index.html`.
+
+## Connect the chatbot to OpenAI
+
+Add your key to `OPENAI_API_KEY` in `backend/.env`, then restart the backend. `OPENAI_CHAT_MODEL` and `OPENAI_EMBEDDING_MODEL` can change the models without code changes. Contract and email text is sent to OpenAI when the chatbot answers, so check this is acceptable before using real project data.

@@ -103,3 +103,11 @@ REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"].update({"auth": "20/min", "login_userna
 
 # See projects/policy.py. False limits project members to the project's company.
 PROJECT_MEMBERS_FROM_ANY_COMPANY = True
+
+# AI service. See core/ai.py. The key is optional, and only the chatbot needs it.
+import os  # noqa: E402
+
+AI_PROVIDER = os.environ.get("AI_PROVIDER", "openai")
+OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
+OPENAI_CHAT_MODEL = os.environ.get("OPENAI_CHAT_MODEL", "gpt-6.2-astra")
+OPENAI_EMBEDDING_MODEL = os.environ.get("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small")
