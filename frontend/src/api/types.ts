@@ -83,6 +83,48 @@ export interface ContractSummary {
   can_manage: boolean;
 }
 
+export interface Citation {
+  key: string;
+  kind: "clause" | "event" | "item" | "note" | "other";
+  label: string;
+  excerpt: string;
+  event_id: string | null;
+  item_id: string | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  created_at: string;
+  citations: Citation[];
+}
+
+export interface ChatThreadSummary {
+  id: string;
+  title: string;
+  updated_at: string;
+}
+
+export interface ChatThreadDetail {
+  id: string;
+  title: string;
+  messages: ChatMessage[];
+}
+
+export interface Skill {
+  key: string;
+  label: string;
+  description: string;
+  needs_event: boolean;
+}
+
+export interface AskResponse {
+  thread_id: string;
+  message: ChatMessage;
+  draft: { item_id: string; event_id: string; title: string } | null;
+}
+
 export interface Note {
   id: string;
   note_type: "preference" | "contract_statement";

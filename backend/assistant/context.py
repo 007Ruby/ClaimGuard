@@ -1,0 +1,140 @@
+"""Build what the chatbot reads for one question. Each section has its own method, so it's easy to change one.
+
+Every source gets a short key ([C1], [E1], [I1], [N1]) that the answer cites and the app turns into links.
+"""
+from dataclasses import dataclass, field
+
+from django.utils import timezone
+
+from assistant.models import Note
+from contracts.models import ContractPart
+from contracts.search import contract_strategy
+from records.event_search import similar_events
+from records.models import Event
+from records.selectors import events_with_summary
+
+MAX_RECORD_CHARS = 1500
+MAX_RECORDS_PER_EVENT = 25
+MAX_EVENTS_LISTED = 60
+
+
+@dataclass
+class Source:
+    key: str
+    kind: str  # clause, event, item or note
+    label: str
+    excerpt: str = ""
+    chunk_id: str | None = None
+    event_id: str | None = None
+    item_id: str | None = None
+    note_id: str | None = None
+
+
+@dataclass
+class PromptContext:
+    text: str
+    sources: dict[str, Source] = field(default_factory=dict)
+    preferences: list[str] = field(default_factory=list)
+
+
+class ContextBuilder:
+    def __init__(self, project, user, provider):
+        self.project, self.user, self.provider = project, user, provider
+        self.sources = {}
+        self.counters = {}
+
+    def build(self, question, attached_event_ids=()):
+        sections = [
+            self._project(),
+            self._priority(),
+            self._contract(question),
+            self._events_overview(),
+            self._event_records(question, attached_event_ids),
+            self._statements(),
+        ]
+        text = "<context>\n" + "\n\n".join(section for section in sections if section) + "\n</context>"
+        return PromptContext(text=text, sources=self.sources, preferences=self._preferences())
+
+    def _add(self, prefix, **fields):
+        self.counters[prefix] = self.counters.get(prefix, 0) + 1
+        key = f"{prefix}{self.counters[prefix]}"
+        self.sources[key] = Source(key=key, **fields)
+        return key
+
+    def _project(self):
+        p = self.project
+        return (
+            f"<project>\nName: {p.name}\nEmployer: {p.employer_name or 'not recorded'}\n"
+            f"Contractor: {p.contractor_name or 'not recorded'}\nEngineer: {p.engineer_name or 'not recorded'}\n"
+            f"Today's date: {timezone.now().date().isoformat()}\n</project>"
+        )
+
+    def _priority(self):
+        parts = list(ContractPart.objects.filter(project=self.project).order_by("precedence_rank", "position"))
+        if not parts:
+            return "<contract_priority>\nNo contract has been added.\n</contract_priority>"
+        if any(part.precedence_rank is None for part in parts):
+            lines = "\n".join(f"- {part.name}" for part in parts)
+            return f"<contract_priority>\nNot confirmed by the user. Parts:\n{lines}\n</contract_priority>"
+        lines = "\n".join(f"{part.precedence_rank}. {part.name}" for part in parts)
+        return f"<contract_priority>\nConfirmed order, highest priority first:\n{lines}\n</contract_priority>"
+
+    def _contract(self, question):
+        passages = contract_strategy(self.provider).passages(self.project, question)
+        if not passages:
+            return "<contract_passages>\nNo matching contract text was found.\n</contract_passages>"
+        blocks = []
+        for passage in passages:
+            label = f"{passage.part}, {passage.heading}" if passage.part else passage.heading
+            key = self._add("C", kind="clause", label=label, excerpt=passage.text, chunk_id=passage.chunk_id)
+            blocks.append(f"[{key}] {label}\n{passage.text}")
+        return "<contract_passages>\n" + "\n\n".join(blocks) + "\n</contract_passages>"
+
+    def _events_overview(self):
+        events = events_with_summary(self.project).order_by("-created_at")[:MAX_EVENTS_LISTED]
+        if not events:
+            return "<events>\nNo events yet.\n</events>"
+        lines = []
+        self.event_keys = {}
+        for event in events:
+            key = self._add("E", kind="event", label=event.title, event_id=str(event.pk))
+            self.event_keys[event.pk] = key
+            due = f", next due {event.next_due}" if event.next_due else ""
+            lines.append(f"[{key}] {event.title} ({event.get_status_display().lower()}, {event.item_count} records{due})")
+        return "<events>\n" + "\n".join(lines) + "\n</events>"
+
+    def _event_records(self, question, attached_event_ids):
+        attached = list(Event.objects.filter(project=self.project, pk__in=list(attached_event_ids)))
+        related = similar_events(self.project, question, self.provider) if self.provider else []
+        chosen = {event.pk: event for event in attached + related}
+        if not chosen:
+            return ""
+        blocks = [self._one_event(event) for event in chosen.values()]
+        return "<records>\n" + "\n\n".join(blocks) + "\n</records>"
+
+    def _one_event(self, event):
+        key = getattr(self, "event_keys", {}).get(event.pk) or self._add("E", kind="event", label=event.title, event_id=str(event.pk))
+        lines = [f"Event [{key}] {event.title}: {event.description or 'no description'}"]
+        links = event.item_links.filter(unlinked_at__isnull=True).select_related("item").order_by("item__occurred_at")
+        for link in links[:MAX_RECORDS_PER_EVENT]:
+            item = link.item
+            body = item.body[:MAX_RECORD_CHARS] + ("…" if len(item.body) > MAX_RECORD_CHARS else "")
+            item_key = self._add("I", kind="item", label=item.title, excerpt=body, item_id=str(item.pk), event_id=str(event.pk))
+            lines.append(f"[{item_key}] {item.occurred_at.date()} {item.get_type_display()}: {item.title}\n{body}")
+        for deadline in event.deadlines.order_by("due_date"):
+            lines.append(f"Due date: {deadline.action}, {deadline.due_date or 'no fixed date'} ({deadline.get_status_display().lower()})")
+        return "\n".join(lines)
+
+    def _statements(self):
+        notes = Note.objects.filter(project=self.project, note_type=Note.NoteType.CONTRACT_STATEMENT)
+        if not notes:
+            return ""
+        lines = []
+        for note in notes:
+            key = self._add("N", kind="note", label="Contract statement", excerpt=note.text, note_id=str(note.pk))
+            lines.append(f"[{key}] {note.text}")
+        return "<contract_statements>\n" + "\n".join(lines) + "\n</contract_statements>"
+
+    def _preferences(self):
+        notes = Note.objects.filter(project=self.project, note_type=Note.NoteType.PREFERENCE, user=self.user)
+        return [note.text for note in notes]

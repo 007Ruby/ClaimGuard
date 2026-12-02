@@ -3,6 +3,9 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
+from pgvector.django import VectorField
+
+from core.ai import EMBEDDING_DIMENSIONS
 from core.models import CompanyOwnedModel, ProjectOwnedModel
 
 
@@ -15,6 +18,10 @@ class Event(ProjectOwnedModel):
     description = models.TextField(blank=True)
     occurred_on = models.DateField(null=True, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.OPEN)
+    # Meaning-search vector of the title, description and item titles. See records/event_search.py.
+    embedding = VectorField(dimensions=EMBEDDING_DIMENSIONS, null=True, blank=True)
+    # Hash of the text last embedded, so the vector is only rebuilt when that text changes.
+    embedding_source_hash = models.CharField(max_length=64, blank=True)
 
     def __str__(self):
         return self.title

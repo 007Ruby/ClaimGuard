@@ -66,9 +66,15 @@ class Citation(CompanyOwnedModel):
     chat_message = models.ForeignKey(ChatMessage, null=True, blank=True, on_delete=models.CASCADE, related_name="citations")
     document_version = models.ForeignKey("records.DocumentVersion", null=True, blank=True, on_delete=models.CASCADE, related_name="citations")
     suggestion = models.ForeignKey("records.AISuggestion", null=True, blank=True, on_delete=models.CASCADE, related_name="citations")
-    chunk = models.ForeignKey("contracts.ContractChunk", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
-    item = models.ForeignKey("records.Item", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
-    note = models.ForeignKey(Note, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    # Key, label and excerpt are copied when the answer is saved, so the citation still
+    # shows what the answer relied on if the source is later replaced or deleted.
+    key = models.CharField(max_length=10, blank=True, default="")
+    label = models.CharField(max_length=500, blank=True, default="")
+    excerpt = models.TextField(blank=True, default="")
+    chunk = models.ForeignKey("contracts.ContractChunk", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    event = models.ForeignKey("records.Event", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    item = models.ForeignKey("records.Item", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    note = models.ForeignKey(Note, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
         constraints = [
@@ -80,12 +86,14 @@ class Citation(CompanyOwnedModel):
                 ),
                 name="citation_has_one_output",
             ),
+            # At most one source. None is allowed once a source is deleted, as the copy remains.
             models.CheckConstraint(
                 condition=(
-                    Q(chunk__isnull=False, item__isnull=True, note__isnull=True)
-                    | Q(chunk__isnull=True, item__isnull=False, note__isnull=True)
-                    | Q(chunk__isnull=True, item__isnull=True, note__isnull=False)
+                    Q(chunk__isnull=True, event__isnull=True, item__isnull=True)
+                    | Q(chunk__isnull=False, event__isnull=True, item__isnull=True, note__isnull=True)
+                    | Q(chunk__isnull=True, event__isnull=False, item__isnull=True, note__isnull=True)
+                    | Q(chunk__isnull=True, event__isnull=True, item__isnull=False, note__isnull=True)
                 ),
-                name="citation_has_one_source",
+                name="citation_has_at_most_one_source",
             ),
         ]

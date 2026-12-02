@@ -46,3 +46,14 @@ def test_openai_completion_sends_instructions_separately(openai_class):
     client.responses.create.return_value = MagicMock(output_text="Answer")
     assert OpenAIProvider("key", "chat-model", "embed-model").complete("Rules", "Question") == "Answer"
     assert client.responses.create.call_args.kwargs == {"model": "chat-model", "instructions": "Rules", "input": "Question"}
+
+
+@patch("openai.OpenAI")
+def test_openai_failures_become_one_error_type(openai_class):
+    from openai import APIConnectionError
+
+    from core.ai import AIServiceError
+
+    openai_class.return_value.responses.create.side_effect = APIConnectionError(request=MagicMock())
+    with pytest.raises(AIServiceError):
+        OpenAIProvider("key", "chat", "embed").complete("rules", "question")
