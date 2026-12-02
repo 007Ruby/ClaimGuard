@@ -115,3 +115,7 @@ Change `frontend/src/brand.ts` and the `<title>` in `frontend/index.html`.
 ## Connect the chatbot to OpenAI
 
 Add your key to `OPENAI_API_KEY` in `backend/.env`, then restart the backend. `OPENAI_CHAT_MODEL` and `OPENAI_EMBEDDING_MODEL` can change the models without code changes. `CONTRACT_CONTEXT_MODE` chooses between searching the contract (`hybrid`) and sending all of it (`full`). Contract and email text is sent to OpenAI when the chatbot answers, so check this is acceptable before using real project data.
+
+## Load the demo project
+
+With `DJANGO_DEBUG=true`, run `.venv/bin/python manage.py seed_demo` from `backend`. Then sign in as `demo` with password `ReemGardens2026`. The project includes events, emails, due dates and the SAMA/BuildCo sample contract with its priority order confirmed. Running the command again does nothing once the demo account exists.
