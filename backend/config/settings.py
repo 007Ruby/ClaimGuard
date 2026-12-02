@@ -96,3 +96,15 @@ from config.env import validate_dev_sign_in  # noqa: E402
 
 DEV_SIGN_IN_ENABLED = flag("DJANGO_DEV_SIGN_IN")
 validate_dev_sign_in(DEV_SIGN_IN_ENABLED, DEBUG)
+
+# Passwords. PBKDF2-SHA256 with a random salt per password is Django's default.
+# It's listed here so the choice is visible. Django adds iterations in newer versions
+# and upgrades each stored hash the next time that user signs in.
+PASSWORD_HASHERS = ["django.contrib.auth.hashers.PBKDF2PasswordHasher"]
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 10}},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"].update({"auth": "20/min", "login_username": "5/min"})
