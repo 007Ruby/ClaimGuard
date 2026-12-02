@@ -1,11 +1,10 @@
 from django.conf import settings
+from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from pgvector.django import HnswIndex, VectorField
 
+from core.ai import EMBEDDING_DIMENSIONS
 from core.models import CompanyOwnedModel, ProjectOwnedModel
-
-# Must match the embedding model chosen for contract search.
-EMBEDDING_DIMENSIONS = 1536
 
 
 class ContractDocument(ProjectOwnedModel):
@@ -18,16 +17,29 @@ class ContractDocument(ProjectOwnedModel):
 
     doc_type = models.CharField(max_length=30, choices=DocType.choices, default=DocType.OTHER)
     title = models.CharField(max_length=300)
-    precedence_rank = models.PositiveIntegerField(null=True, blank=True, help_text="1 takes priority.")
+
+
+class ContractPart(ProjectOwnedModel):
+    """A section with its own priority, such as Particular Conditions.
+
+    Priority is data the user confirms, never a fixed rule, because contracts differ.
+    """
+
+    document = models.ForeignKey(ContractDocument, on_delete=models.CASCADE, related_name="parts")
+    name = models.CharField(max_length=200)
+    position = models.PositiveIntegerField(help_text="Order within the document.")
+    precedence_rank = models.PositiveIntegerField(null=True, blank=True, help_text="1 takes priority. Empty means not confirmed.")
     rank_confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
 
     class Meta:
+        ordering = ["position"]
         constraints = [
             models.UniqueConstraint(
                 fields=["project", "precedence_rank"],
                 condition=models.Q(precedence_rank__isnull=False),
-                name="unique_precedence_per_project",
-            )
+                name="unique_part_precedence_per_project",
+            ),
+            models.UniqueConstraint(fields=["document", "name"], name="unique_part_name_per_document"),
         ]
 
 
@@ -39,6 +51,7 @@ class ContractDocumentVersion(CompanyOwnedModel):
         PROCESSING = "processing", "Processing"
         READY = "ready", "Ready"
         FAILED = "failed", "Could not be read"
+        SUPERSEDED = "superseded", "Replaced by a newer version"
 
     document = models.ForeignKey(ContractDocument, on_delete=models.CASCADE, related_name="versions")
     version = models.PositiveIntegerField(default=1)
@@ -55,7 +68,11 @@ class ContractChunk(CompanyOwnedModel):
     company_parent = "version"
 
     version = models.ForeignKey(ContractDocumentVersion, on_delete=models.CASCADE, related_name="chunks")
+    part = models.ForeignKey(ContractPart, null=True, on_delete=models.CASCADE, related_name="chunks")
+    position = models.PositiveIntegerField(default=0, help_text="Order within the version.")
     clause_ref = models.CharField(max_length=100, blank=True)
+    # Every sub-clause number the chunk covers, such as ["14.6", "14.9"]. Links amendments to originals.
+    clause_refs = ArrayField(models.CharField(max_length=20), default=list, blank=True)
     heading = models.CharField(max_length=300, blank=True)
     text = models.TextField()
     embedding = VectorField(dimensions=EMBEDDING_DIMENSIONS, null=True)
