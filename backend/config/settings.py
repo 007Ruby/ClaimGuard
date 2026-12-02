@@ -55,9 +55,6 @@ MIDDLEWARE += [
 ]
 
 FRONTEND_URL = required("FRONTEND_URL")
-MICROSOFT_CLIENT_ID = required("MICROSOFT_CLIENT_ID")
-MICROSOFT_CLIENT_SECRET = required("MICROSOFT_CLIENT_SECRET")
-MICROSOFT_REDIRECT_URI = f"{FRONTEND_URL}/api/auth/microsoft/callback/"
 
 CSRF_TRUSTED_ORIGINS = [FRONTEND_URL]
 SESSION_COOKIE_SAMESITE = "Lax"
@@ -91,11 +88,6 @@ SECURE_CSP = {"default-src": [CSP.NONE], "frame-ancestors": [CSP.NONE]}
 SESSION_COOKIE_AGE = 12 * 60 * 60  # 12 hours
 REST_FRAMEWORK["DEFAULT_THROTTLE_CLASSES"] = ["rest_framework.throttling.UserRateThrottle"]
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {"user": "600/min"}
-
-from config.env import validate_dev_sign_in  # noqa: E402
-
-DEV_SIGN_IN_ENABLED = flag("DJANGO_DEV_SIGN_IN")
-validate_dev_sign_in(DEV_SIGN_IN_ENABLED, DEBUG)
 
 # Passwords. PBKDF2-SHA256 with a random salt per password is Django's default.
 # It's listed here so the choice is visible. Django adds iterations in newer versions

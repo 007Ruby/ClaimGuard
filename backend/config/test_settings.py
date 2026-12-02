@@ -12,9 +12,6 @@ DATABASES = {
 }
 
 FRONTEND_URL = "http://frontend.test"
-MICROSOFT_CLIENT_ID = "test-client"
-MICROSOFT_CLIENT_SECRET = "test-secret"
-MICROSOFT_REDIRECT_URI = "http://frontend.test/api/auth/microsoft/callback/"
 
 # Tests make many requests quickly. Throttling tests set their own low limits.
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {  # noqa: F405

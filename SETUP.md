@@ -7,7 +7,6 @@ The commands assume Git Bash, macOS or Linux. On Windows, replace `.venv/bin/` w
 - Python 3.12 or newer
 - Node 22 or newer
 - Docker Desktop, for the local test database
-- A Microsoft work account, for real sign-in. Personal outlook.com accounts are refused by design.
 
 ## 1. Create the repository
 
@@ -93,24 +92,9 @@ cp .env.example .env.local
 
 Set `VITE_PREVIEW_WITHOUT_SIGN_IN=true` in `.env.local`, then run `npm run dev` and open http://localhost:5173. This setting is ignored in production builds.
 
-## 4. Set up Microsoft sign-in
+## 4. Sign in
 
-1. In the [Microsoft Entra admin center](https://entra.microsoft.com), open **App registrations** and select **New registration**.
-2. Under supported account types, choose accounts in any organizational directory.
-3. Under redirect URI, choose **Web** and enter `http://localhost:5173/api/auth/microsoft/callback/`.
-4. Copy the **Application (client) ID** into `MICROSOFT_CLIENT_ID` in `backend/.env`.
-5. Under **Certificates & secrets**, create a client secret and copy its **Value** into `MICROSOFT_CLIENT_SECRET`.
-6. Run both servers, with `VITE_PREVIEW_WITHOUT_SIGN_IN` set to `false`:
-
-```bash
-cd backend && .venv/bin/python manage.py migrate && .venv/bin/python manage.py runserver
-```
-
-```bash
-cd frontend && npm run dev
-```
-
-Sign in at http://localhost:5173. Add your production callback address to the app registration when you deploy.
+Accounts use a username and password. Open http://localhost:5173 and choose **Create an account**. The first account in a company becomes its administrator.
 
 ## 5. Move the app's database to Supabase
 
@@ -127,7 +111,3 @@ Each migration also turns on row level security for every table as a second laye
 ## Rename the product
 
 Change `frontend/src/brand.ts` and the `<title>` in `frontend/index.html`.
-
-## Sign in without Microsoft
-
-For local development, add `DJANGO_DEV_SIGN_IN=true` to `backend/.env` and `VITE_DEV_SIGN_IN=true` to `frontend/.env.local`. The sign-in page then shows two test users from one company. The backend refuses to start if `DJANGO_DEV_SIGN_IN` is on while `DJANGO_DEBUG` is off.
