@@ -114,4 +114,4 @@ Change `frontend/src/brand.ts` and the `<title>` in `frontend/index.html`.
 
 ## Connect the chatbot to OpenAI
 
-Add your key to `OPENAI_API_KEY` in `backend/.env`, then restart the backend. `OPENAI_CHAT_MODEL` and `OPENAI_EMBEDDING_MODEL` can change the models without code changes. Contract and email text is sent to OpenAI when the chatbot answers, so check this is acceptable before using real project data.
+Add your key to `OPENAI_API_KEY` in `backend/.env`, then restart the backend. `OPENAI_CHAT_MODEL` and `OPENAI_EMBEDDING_MODEL` can change the models without code changes. `CONTRACT_CONTEXT_MODE` chooses between searching the contract (`hybrid`) and sending all of it (`full`). Contract and email text is sent to OpenAI when the chatbot answers, so check this is acceptable before using real project data.
