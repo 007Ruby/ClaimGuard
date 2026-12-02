@@ -40,9 +40,12 @@ def test_citation_links_one_output_to_one_source(message, item, company):
     assert Citation.objects.create(company=company, chat_message=message, item=item).pk
 
 
-def test_citation_without_a_source_is_refused(message, company):
+def test_citation_with_two_sources_is_refused(message, item, company, project):
+    from records.models import Event
+
+    event = Event.objects.create(project=project, title="E")
     with pytest.raises(IntegrityError):
-        Citation.objects.create(company=company, chat_message=message)
+        Citation.objects.create(company=company, chat_message=message, item=item, event=event)
 
 
 def test_citation_without_an_output_is_refused(item, company):

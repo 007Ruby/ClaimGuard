@@ -17,6 +17,10 @@ class AINotConfigured(Exception):
     pass
 
 
+class AIServiceError(Exception):
+    """The AI service failed or timed out. Callers show a retry message instead of a crash."""
+
+
 class AIProvider(Protocol):
     def embed(self, texts: list[str]) -> list[list[float]]: ...
 
@@ -34,19 +38,29 @@ class OpenAIProvider:
         self.embedding_model = embedding_model
 
     def embed(self, texts):
+        from openai import OpenAIError
+
         vectors = []
-        for start in range(0, len(texts), self.BATCH_SIZE):
-            response = self.client.embeddings.create(
-                model=self.embedding_model,
-                input=texts[start : start + self.BATCH_SIZE],
-                # Fixed size, so a larger embedding model still fits the existing column.
-                dimensions=EMBEDDING_DIMENSIONS,
-            )
-            vectors.extend(item.embedding for item in response.data)
+        try:
+            for start in range(0, len(texts), self.BATCH_SIZE):
+                response = self.client.embeddings.create(
+                    model=self.embedding_model,
+                    input=texts[start : start + self.BATCH_SIZE],
+                    # Fixed size, so a larger embedding model still fits the existing column.
+                    dimensions=EMBEDDING_DIMENSIONS,
+                )
+                vectors.extend(item.embedding for item in response.data)
+        except OpenAIError as error:
+            raise AIServiceError(str(error)) from error
         return vectors
 
     def complete(self, instructions, input):
-        response = self.client.responses.create(model=self.chat_model, instructions=instructions, input=input)
+        from openai import OpenAIError
+
+        try:
+            response = self.client.responses.create(model=self.chat_model, instructions=instructions, input=input)
+        except OpenAIError as error:
+            raise AIServiceError(str(error)) from error
         return response.output_text
 
 
