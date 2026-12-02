@@ -119,3 +119,11 @@ Add your key to `OPENAI_API_KEY` in `backend/.env`, then restart the backend. `O
 ## Load the demo project
 
 With `DJANGO_DEBUG=true`, run `.venv/bin/python manage.py seed_demo` from `backend`. Then sign in as `demo` with password `ReemGardens2026`. The project includes events, emails, due dates and the SAMA/BuildCo sample contract with its priority order confirmed. Running the command again does nothing once the demo account exists.
+
+## Use the chatbot
+
+Open **Chatbot**. Ask a question, or choose a skill (notice of claim, detailed claim, request for information, follow-up or event chronology) and attach the one event it's about. Each answer cites its sources: select a contract citation to read the clause, or an event or record citation to open it. A skill's output is saved to its event as a draft document. Nothing is ever sent.
+
+To try the screens without an OpenAI key, add `AI_PROVIDER=fake` to `backend/.env` and restart the backend. Every answer is then "Fake answer.", which is only useful for checking the screens work.
+
+Chats are private to the person who wrote them. Asking is limited to 20 messages a minute for each person.
