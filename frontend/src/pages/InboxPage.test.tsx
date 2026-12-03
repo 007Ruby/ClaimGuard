@@ -56,6 +56,72 @@ test("a new event is made on its own page for this item", async () => {
   expect(screen.getByRole("link", { name: "New event" })).toHaveAttribute("href", "/events/new?item=a");
 });
 
+test("a suggested event is preselected and saved with one click", async () => {
+  const suggestion = { id: "s1", type: "existing_event" as const, reason: "Same drawings.", event_id: "e1", event_title: "Drawings delay", title: "", description: "", occurred_on: null };
+  const api = setup([item("a", "action", { suggestion })], { [`POST ${P}/items/a/link/`]: {} });
+  renderInProject(<InboxPage />);
+  await userEvent.click(await screen.findByRole("button", { name: /Suggested: Drawings delay/ }));
+  expect(screen.getByText("Same drawings.")).toBeInTheDocument();
+  expect(screen.getByLabelText("Event")).toHaveValue("e1");
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_id: "e1" }]);
+});
+
+test("after saving, the filing is confirmed and the next item opens", async () => {
+  let linked = false;
+  const b = item("b", "action");
+  setup([], {
+    // After the save, the server returns the item in Filed, which removes its card from Action required.
+    [`GET ${P}/items/`]: () => (linked ? [item("a", "filed", { event_id: "e1", event_title: "Drawings delay" }), b] : [item("a", "action"), b]),
+    [`POST ${P}/items/a/link/`]: () => {
+      linked = true;
+      return {};
+    },
+  });
+  renderInProject(<InboxPage />, "/?item=a");
+  await screen.findByText("Body a");
+  await userEvent.selectOptions(screen.getByLabelText("Event"), "Drawings delay");
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByText("Filed “Record a” under “Drawings delay”.")).toBeInTheDocument();
+  expect(screen.getByText("Body b")).toBeInTheDocument();
+  expect(screen.getByRole("tab", { name: /Action required/ })).toHaveAttribute("aria-selected", "true");
+});
+
+test("a suggested new event links to its prefilled form", async () => {
+  const suggestion = { id: "s1", type: "new_event" as const, reason: "Nothing fits.", event_id: null, event_title: null, title: "Groundwater at Building D", description: "", occurred_on: null };
+  setup([item("a", "action", { suggestion })]);
+  renderInProject(<InboxPage />);
+  await userEvent.click(await screen.findByRole("button", { name: /Suggested new event/ }));
+  expect(screen.getByText("Groundwater at Building D")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Review suggested event" })).toHaveAttribute("href", "/events/new?item=a");
+  expect(screen.getByLabelText("Event")).toHaveValue("");
+});
+
+test("returning from a new event preselects it, ready to save", async () => {
+  const api = setup([item("a", "action")], { [`POST ${P}/items/a/link/`]: {} });
+  renderInProject(<InboxPage />, "/?item=a&event=e2");
+  expect(await screen.findByRole("status")).toHaveTextContent("Event created. Select Save");
+  expect(screen.getByLabelText("Event")).toHaveValue("e2");
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_id: "e2" }]);
+});
+
+test("an email the AI filed as not relevant shows why and can be moved back", async () => {
+  const suggestion = { id: "s1", type: "not_relevant" as const, reason: "A marketing email.", event_id: null, event_title: null, title: "", description: "", occurred_on: null };
+  const api = setup([item("a", "not_relevant", { suggestion })], { [`POST ${P}/items/a/relevant/`]: {} });
+  renderInProject(<InboxPage />, "/?item=a");
+  expect(await screen.findByText("A marketing email.")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Move back to Action required" }));
+  expect(api.sent(`POST ${P}/items/a/relevant/`)).toHaveLength(1);
+});
+
+test("emails show who sent them, to whom, and their attachments", async () => {
+  const email = { direction: "received" as const, from: "Omar <o@engineer.example>", to: ["commercial@buildco.example"], cc: [], attachments: ["IPC-6.pdf"] };
+  setup([item("a", "action", { type: "email", email })], {});
+  renderInProject(<InboxPage />, "/?item=a");
+  expect(await screen.findByText("Received from Omar <o@engineer.example> to commercial@buildco.example")).toBeInTheDocument();
+  expect(screen.getByText("Attachments: IPC-6.pdf")).toBeInTheDocument();
+});
 test("marking not relevant calls the API", async () => {
   const api = setup([item("a", "action")], { [`POST ${P}/items/a/not-relevant/`]: {} });
   renderInProject(<InboxPage />);
