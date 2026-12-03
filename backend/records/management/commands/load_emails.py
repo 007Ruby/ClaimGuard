@@ -48,5 +48,13 @@ class Command(BaseCommand):
         return mailbox
 
     def describe(self, path, item, created):
-        # Overridable, so later steps can report more about each email.
-        return f"{path.name}: {'added' if created else 'already loaded'}"
+        if not created:
+            return f"{path.name}: already loaded"
+        suggestion = item.suggestions.order_by("-created_at").first()
+        if suggestion is None:
+            return f"{path.name}: added, no suggestion"
+        if suggestion.type == "not_relevant":
+            return f"{path.name}: added, filed as not relevant"
+        if suggestion.type == "existing_event":
+            return f"{path.name}: added, suggested event: {suggestion.event.title}"
+        return f"{path.name}: added, suggested new event: {suggestion.payload.get('title', '')}"
