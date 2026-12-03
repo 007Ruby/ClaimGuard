@@ -24,7 +24,7 @@ def test_project_cannot_have_two_mailboxes(project, user, other_project):
         MailboxConnection.objects.create(project=project, user=other_project.owner, connected_at=timezone.now())
 
 
-def test_user_cannot_connect_a_mailbox_twice(project, user, other_project):
+def test_one_person_can_set_up_mailboxes_for_two_projects(project, user, other_project):
     MailboxConnection.objects.create(project=project, user=user, connected_at=timezone.now())
-    with pytest.raises(IntegrityError):
-        MailboxConnection.objects.create(project=other_project, user=user, connected_at=timezone.now())
+    MailboxConnection.objects.create(project=other_project, user=user, connected_at=timezone.now())
+    assert user.mailboxes.count() == 2

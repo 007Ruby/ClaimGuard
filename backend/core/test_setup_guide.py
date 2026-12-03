@@ -15,3 +15,9 @@ def test_setup_guide_mentions_every_environment_variable():
 def test_setup_guide_explains_the_chatbot_without_a_key():
     guide = (ROOT / "SETUP.md").read_text()
     assert "AI_PROVIDER=fake" in guide and "Nothing is ever sent" in guide
+
+
+def test_setup_guide_explains_receiving_emails():
+    guide = (ROOT / "SETUP.md").read_text()
+    assert "load_emails records/fixtures/test_emails --demo" in guide
+    assert "Include raw email content" in guide

@@ -125,6 +125,13 @@ export interface AskResponse {
   draft: { item_id: string; event_id: string; title: string } | null;
 }
 
+export interface Forwarding {
+  active: boolean;
+  address: string;
+  can_manage: boolean;
+  url?: string;
+}
+
 export interface Note {
   id: string;
   note_type: "preference" | "contract_statement";

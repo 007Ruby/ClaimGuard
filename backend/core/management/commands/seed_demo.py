@@ -46,7 +46,8 @@ class Command(BaseCommand):
         )
         project = create_project(user, **demo.PROJECT)
         mailbox = MailboxConnection.objects.create(
-            project=project, user=user, status=MailboxConnection.Status.DISCONNECTED, connected_at=timezone.now()
+            project=project, user=user, status=MailboxConnection.Status.DISCONNECTED, connected_at=timezone.now(),
+            address=demo.MAILBOX_ADDRESS,
         )
 
         ingest_contract(user, project, CONTRACT.read_bytes(), "SAMA / BuildCo Contract Agreement", file_path=CONTRACT.name)
@@ -69,6 +70,8 @@ class Command(BaseCommand):
             items[spec["key"]] = item
             EmailDetail.objects.create(
                 item=item, mailbox=mailbox, graph_message_id=f"demo-{spec['key']}", direction=spec["direction"],
+                # Test emails reply to these IDs, so they join the right thread.
+                internet_message_id=f"demo-{spec['key']}@buildco.example",
                 from_to_cc={"from": spec["from"], "to": spec["to"]},
             )
             if spec.get("event"):

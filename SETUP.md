@@ -127,3 +127,29 @@ Open **Chatbot**. Ask a question, or choose a skill (notice of claim, detailed c
 To try the screens without an OpenAI key, add `AI_PROVIDER=fake` to `backend/.env` and restart the backend. Every answer is then "Fake answer.", which is only useful for checking the screens work.
 
 Chats are private to the person who wrote them. Asking is limited to 20 messages a minute for each person.
+
+## Receive emails
+
+Every email, real or test, goes through the same intake. It's stored once, and a reply joins the thread of the email it answers.
+
+### Test emails, during development
+
+Load a folder of `.eml` files into the demo project, or into any project by its ID:
+
+```bash
+cd backend
+.venv/bin/python manage.py load_emails records/fixtures/test_emails --demo
+.venv/bin/python manage.py load_emails path/to/folder --project <project-id>
+```
+
+This only runs with `DJANGO_DEBUG=true`, and running it again adds nothing new. `records/fixtures/test_emails/EXPECTED.md` lists where each test email should end up. Outlook and Gmail can both save a real email as an `.eml` file to test with.
+
+### Real emails, through forwarding
+
+An inbound email service gives you an address. Every email sent to it is posted to the project's secret forwarding URL. These steps use Postmark, but any service that posts the raw email works.
+
+1. In Threadline, open **Settings → Email forwarding**. Enter the project's email address and select **Turn on forwarding**. Copy the URL, which is only shown once.
+2. In Postmark, create a server and open its **Default Inbound Stream**. Paste the URL as the webhook URL, and turn on **Include raw email content in JSON payload**.
+3. In Outlook, add a rule that **redirects** project emails to the Postmark inbound address. Redirect, unlike forward, keeps the original sender. To record sent emails, BCC the inbound address.
+
+Postmark has to reach the URL over the internet. Locally, run a tunnel such as `ngrok http 8000`, then use the tunnel's address in place of `localhost:5173` in the URL. Add the tunnel's host to `DJANGO_ALLOWED_HOSTS` in `backend/.env`.
