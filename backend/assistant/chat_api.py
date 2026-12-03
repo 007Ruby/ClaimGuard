@@ -3,11 +3,14 @@ from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle
 
-from assistant.chat import ask
+from assistant.chat import ask, draft_state
 from assistant.models import ChatMessage, ChatThread
 from assistant.skills import SKILLS
 from core.ai import AINotConfigured, AIServiceError, get_provider
 from projects.access import ProjectAPIView
+from records import services as record_services
+from records.models import Item
+from records.serializers import LinkSerializer
 
 
 class CitationSerializer(serializers.Serializer):
@@ -33,10 +36,14 @@ class CitationSerializer(serializers.Serializer):
 
 class MessageSerializer(serializers.ModelSerializer):
     citations = CitationSerializer(many=True)
+    draft = serializers.SerializerMethodField()
 
     class Meta:
         model = ChatMessage
-        fields = ["id", "role", "content", "created_at", "citations"]
+        fields = ["id", "role", "content", "created_at", "citations", "draft"]
+
+    def get_draft(self, message):
+        return draft_state(message.draft)
 
 
 class AskSerializer(serializers.Serializer):
@@ -88,11 +95,20 @@ class ThreadListView(ProjectAPIView):
             return Response({"detail": str(error)}, status=503)
         except AIServiceError:
             return Response({"detail": "The AI service didn't respond. Try again in a moment."}, status=502)
-        draft_data = None
-        if draft:
-            link = draft.event_links.get(unlinked_at__isnull=True)
-            draft_data = {"item_id": str(draft.pk), "event_id": str(link.event_id), "title": draft.title}
-        return Response({"thread_id": str(thread.pk), "message": MessageSerializer(reply).data, "draft": draft_data}, status=201)
+        return Response(
+            {"thread_id": str(thread.pk), "message": MessageSerializer(reply).data, "draft": draft_state(draft)}, status=201
+        )
+
+
+class DraftConfirmView(ProjectAPIView):
+    """Confirm the event a draft is saved to, the suggested one or another. Only the draft's author can."""
+
+    def post(self, request, project_id, item_id):
+        item = get_object_or_404(Item, pk=item_id, project=self.project, type=Item.Type.DOCUMENT, created_by=request.user)
+        serializer = LinkSerializer(data=request.data, context={"project": self.project})
+        serializer.is_valid(raise_exception=True)
+        record_services.link_item(request.user, item, serializer.validated_data["event_id"])
+        return Response(draft_state(item))
 
 
 class ThreadDetailView(ProjectAPIView):

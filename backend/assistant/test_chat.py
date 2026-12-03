@@ -50,9 +50,10 @@ def test_a_skill_saves_a_draft_to_the_event(project, user, event):
     assert DocumentVersion.objects.get(item=draft).kind == "rfi"
 
 
-def test_a_skill_needs_exactly_one_event(project, user, event):
+def test_a_skill_with_two_events_is_refused(project, user, event):
+    second = services.create_event(user, project, title="Second")
     with pytest.raises(ValidationError):
-        ask(user, project, ScriptedProvider("x"), "Draft it", skill_key="rfi")
+        ask(user, project, ScriptedProvider("x"), "Draft it", skill_key="rfi", event_ids=[event.pk, second.pk])
 
 
 def test_unknown_skill_is_refused(project, user):
