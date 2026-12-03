@@ -122,7 +122,7 @@ With `DJANGO_DEBUG=true`, run `.venv/bin/python manage.py seed_demo` from `backe
 
 ## Use the chatbot
 
-Open **Chatbot**. Ask a question, or choose a skill (notice of claim, detailed claim, request for information, follow-up or event chronology) and attach the one event it's about. Each answer cites its sources: select a contract citation to read the clause, or an event or record citation to open it. A skill's output is saved to its event as a draft document. Nothing is ever sent.
+Open **Chatbot** and ask a question. It can answer about the contract, your events, items still waiting in the inbox, and how Threadline itself works. Choosing a skill (notice of claim, detailed claim, request for information, follow-up or event chronology) or attaching an event is optional, and makes the answer more precise. If you use a skill without attaching an event, the chatbot suggests the closest event for the draft, and you confirm it or choose another. Each answer cites its sources: select a contract citation to read the clause, or an event or record citation to open it. A skill's output is saved to its event as a draft document. Nothing is ever sent.
 
 To try the screens without an OpenAI key, add `AI_PROVIDER=fake` to `backend/.env` and restart the backend. Every answer is then "Fake answer.", which is only useful for checking the screens work.
 
