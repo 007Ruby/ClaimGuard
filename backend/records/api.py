@@ -7,11 +7,13 @@ from rest_framework.response import Response
 
 from projects.access import ProjectAPIView
 from records import selectors, services
-from records.models import Deadline, Event
+from records.models import AISuggestion, Deadline, Event
+from records.triage import suggest_placement
 from records.serializers import (
     DeadlineCreateSerializer,
     DeadlineSerializer,
     DeadlineUpdateSerializer,
+    EventCreateSerializer,
     EventSerializer,
     EventSummarySerializer,
     ItemSerializer,
@@ -26,9 +28,18 @@ class EventListView(ProjectAPIView):
         return Response(EventSummarySerializer(events, many=True).data)
 
     def post(self, request, project_id):
-        serializer = EventSerializer(data=request.data)
+        serializer = EventCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        event = services.create_event(request.user, self.project, **serializer.validated_data)
+        data = dict(serializer.validated_data)
+        suggestion = None
+        if "suggestion_id" in data:
+            suggestion = AISuggestion.objects.filter(
+                pk=data.pop("suggestion_id"), project=self.project,
+                type=AISuggestion.Type.NEW_EVENT, status=AISuggestion.Status.PENDING,
+            ).first()
+            if suggestion is None:
+                raise ValidationError({"suggestion_id": "This suggestion doesn't exist or was already decided."})
+        event = services.create_event(request.user, self.project, from_suggestion=suggestion, **data)
         return Response(EventSerializer(event).data, status=201)
 
 
@@ -91,6 +102,19 @@ class ItemActionView(ProjectAPIView):
 
     def get_item(self, item_id):
         return get_object_or_404(selectors.inbox_items(self.project), pk=item_id)
+
+
+class ItemDetailView(ItemActionView):
+    def get(self, request, project_id, item_id):
+        return self.respond(self.get_item(item_id))
+
+
+class ItemRelevantView(ItemActionView):
+    def post(self, request, project_id, item_id):
+        item = services.mark_relevant(request.user, self.get_item(item_id))
+        # Back in Action required, it gets a fresh event suggestion. Not relevant is off the table.
+        suggest_placement(item, relevant_only=True)
+        return self.respond(item)
 
 
 class ItemLinkView(ItemActionView):

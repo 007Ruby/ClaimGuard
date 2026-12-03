@@ -6,7 +6,27 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from audit.services import record_audit
-from records.models import Deadline, Event, Item, ItemEventLink
+from records.models import AISuggestion, Deadline, Event, Item, ItemEventLink
+
+PLACEMENT = [AISuggestion.Type.EXISTING_EVENT, AISuggestion.Type.NEW_EVENT, AISuggestion.Type.NOT_RELEVANT]
+
+
+def _decide(actor, suggestions, accepted):
+    """Record whether the person agreed with each suggestion. This is how the AI's accuracy can be measured later."""
+    for suggestion in suggestions:
+        suggestion.status = AISuggestion.Status.ACCEPTED if accepted(suggestion) else AISuggestion.Status.REJECTED
+        suggestion.decided_by, suggestion.decided_at = actor, timezone.now()
+        suggestion.save()
+
+
+def _open_placements(item):
+    return AISuggestion.objects.filter(item=item, type__in=PLACEMENT, status=AISuggestion.Status.PENDING)
+
+
+def _auto_not_relevant(item):
+    return AISuggestion.objects.filter(
+        item=item, type=AISuggestion.Type.NOT_RELEVANT, status=AISuggestion.Status.ACCEPTED, decided_by=None
+    )
 
 
 def _noon_utc(day):
@@ -26,9 +46,13 @@ def _apply(entity, fields):
 
 
 @transaction.atomic
-def create_event(actor, project, **fields):
+def create_event(actor, project, from_suggestion=None, **fields):
     event = Event.objects.create(project=project, **fields)
-    record_audit(actor, "event.created", event)
+    if from_suggestion is not None:
+        # Remember which event the suggestion became, so filing the email under it counts as agreeing.
+        from_suggestion.event = event
+        from_suggestion.save(update_fields=["event"])
+    record_audit(actor, "event.created", event, from_suggestion=str(from_suggestion.pk) if from_suggestion else None)
     return event
 
 
@@ -76,6 +100,8 @@ def link_item(actor, item, event):
     ItemEventLink.objects.create(item=item, event=event, linked_by=actor)
     item.not_relevant = False
     item.save()
+    _decide(actor, _open_placements(item), lambda suggestion: suggestion.event_id == event.pk)
+    _decide(actor, _auto_not_relevant(item), lambda suggestion: False)
     record_audit(
         actor, "item.linked", item,
         previous_event=str(previous.event_id) if previous else None, event=str(event.pk),
@@ -95,7 +121,18 @@ def mark_not_relevant(actor, item):
     previous = _end_active_link(item)
     item.not_relevant = True
     item.save()
+    _decide(actor, _open_placements(item), lambda suggestion: suggestion.type == AISuggestion.Type.NOT_RELEVANT)
     record_audit(actor, "item.marked_not_relevant", item, previous_event=str(previous.event_id) if previous else None)
+    return item
+
+
+@transaction.atomic
+def mark_relevant(actor, item):
+    """Move an item back to Action required. If the AI filed it as not relevant, that counts as a wrong call."""
+    item.not_relevant = False
+    item.save()
+    _decide(actor, _auto_not_relevant(item), lambda suggestion: False)
+    record_audit(actor, "item.marked_relevant", item)
     return item
 
 
