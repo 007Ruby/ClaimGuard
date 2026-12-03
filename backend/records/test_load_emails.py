@@ -28,7 +28,9 @@ def test_refuses_without_debug(settings, folder, project):
 
 def test_loads_each_eml_file_once(settings, folder, project):
     settings.DEBUG = True
-    assert run(str(folder), "--project", str(project.pk)) == "01.eml: added\n02.eml: added\n"
+    assert run(str(folder), "--project", str(project.pk)) == (
+        "01.eml: added, suggested new event: First\n02.eml: added, suggested new event: Second\n"
+    )
     assert run(str(folder), "--project", str(project.pk)) == "01.eml: already loaded\n02.eml: already loaded\n"
     assert list(Item.objects.filter(project=project).order_by("title").values_list("title", flat=True)) == ["First", "Second"]
 

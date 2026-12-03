@@ -1,9 +1,13 @@
 """Turn a raw email into an inbox item. Every route in, real or for testing, goes through receive_email."""
+import logging
+
 from django.db import IntegrityError, transaction
 
 from audit.services import record_audit
 from records.email_parsing import parse_email
 from records.models import EmailDetail, Item
+
+logger = logging.getLogger(__name__)
 
 
 def _parent(project, message_ids):
@@ -40,4 +44,15 @@ def receive_email(mailbox, raw):
     except IntegrityError:
         # The same email arrived twice at once. The unique constraint kept one copy.
         return EmailDetail.objects.get(mailbox=mailbox, graph_message_id=parsed.message_id).item, False
+    _suggest(item)
     return item, True
+
+
+def _suggest(item):
+    """The email is already saved, so a failed suggestion only leaves it undecided in Action required."""
+    from records.triage import suggest_placement
+
+    try:
+        suggest_placement(item)
+    except Exception:
+        logger.exception("Couldn't suggest an event for item %s", item.pk)

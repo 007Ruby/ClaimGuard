@@ -1,9 +1,9 @@
 """All reads for the API. Every function starts from a project, so results stay inside it."""
 from datetime import date, timedelta
 
-from django.db.models import Count, F, Max, Min, OuterRef, Q, Subquery
+from django.db.models import Count, F, Max, Min, OuterRef, Prefetch, Q, Subquery
 
-from records.models import Deadline, Event, Item, ItemEventLink
+from records.models import AISuggestion, Deadline, Event, Item, ItemEventLink
 
 ACTIVE_LINK = Q(item_links__unlinked_at__isnull=True)
 OPEN_DEADLINE = Q(deadlines__status=Deadline.Status.OPEN)
@@ -17,10 +17,19 @@ def events_with_summary(project):
     )
 
 
+PLACEMENT_TYPES = ["existing_event", "new_event", "not_relevant"]
+
+
 def inbox_items(project):
     active = ItemEventLink.objects.filter(item=OuterRef("pk"), unlinked_at__isnull=True)
+    suggestions = (
+        AISuggestion.objects.filter(type__in=PLACEMENT_TYPES).exclude(status=AISuggestion.Status.REJECTED)
+        .select_related("event").order_by("-created_at")
+    )
     return (
         Item.objects.filter(project=project, type__in=[Item.Type.MANUAL, Item.Type.EMAIL])
+        .select_related("email")
+        .prefetch_related(Prefetch("suggestions", queryset=suggestions, to_attr="placement_suggestions"))
         .annotate(
             active_event_id=Subquery(active.values("event_id")[:1]),
             active_event_title=Subquery(active.values("event__title")[:1]),

@@ -1,0 +1,75 @@
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes, useLocation } from "react-router-dom";
+import { afterEach, expect, test, vi } from "vitest";
+import type { Item } from "../api/types";
+import { renderInProject } from "../test/project";
+import { stubApi } from "../test/stubApi";
+import { NewEventPage } from "./NewEventPage";
+
+const P = "/api/projects/p1";
+const EMAIL: Item = {
+  id: "a", type: "email", title: "Groundwater in Building D excavation", body: "", occurred_on: "2026-11-27", added_at: "",
+  event_id: null, event_title: null, tab: "action", email: null, suggestion: null,
+};
+const SUGGESTED: Item = {
+  ...EMAIL,
+  suggestion: {
+    id: "s1", type: "new_event", reason: "Nothing fits.", event_id: null, event_title: null,
+    title: "Unforeseen groundwater at Building D", description: "Water at -4.2 m.", occurred_on: "2026-11-27",
+  },
+};
+
+function Where() {
+  const location = useLocation();
+  return <p>At {location.pathname + location.search}</p>;
+}
+
+function renderAt(route: string) {
+  renderInProject(
+    <Routes>
+      <Route path="/events/new" element={<NewEventPage />} />
+      <Route path="*" element={<Where />} />
+    </Routes>,
+    route,
+  );
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+test("a suggested event is filled in, editable, and returns to the inbox ready to save", async () => {
+  const api = stubApi({ [`GET ${P}/items/a/`]: SUGGESTED, [`POST ${P}/events/`]: { id: "e9" } });
+  renderAt("/events/new?item=a");
+  expect(await screen.findByLabelText("Title")).toHaveValue("Unforeseen groundwater at Building D");
+  expect(screen.getByLabelText("Description")).toHaveValue("Water at -4.2 m.");
+  expect(screen.getByText(/The AI filled this in/)).toBeInTheDocument();
+  await userEvent.clear(screen.getByLabelText("Title"));
+  await userEvent.type(screen.getByLabelText("Title"), "Groundwater, Building D");
+  await userEvent.click(screen.getByRole("button", { name: "Save event" }));
+  expect(api.sent(`POST ${P}/events/`)).toEqual([
+    { title: "Groundwater, Building D", description: "Water at -4.2 m.", occurred_on: "2026-11-27", suggestion_id: "s1" },
+  ]);
+  expect(await screen.findByText("At /?item=a&event=e9")).toBeInTheDocument();
+});
+
+test("without a suggestion, the email's subject is the starting title", async () => {
+  const api = stubApi({ [`GET ${P}/items/a/`]: EMAIL, [`POST ${P}/events/`]: { id: "e9" } });
+  renderAt("/events/new?item=a");
+  expect(await screen.findByLabelText("Title")).toHaveValue("Groundwater in Building D excavation");
+  await userEvent.click(screen.getByRole("button", { name: "Save event" }));
+  expect(api.sent(`POST ${P}/events/`)[0]).not.toHaveProperty("suggestion_id");
+});
+
+test("cancel goes back to the item", async () => {
+  stubApi({ [`GET ${P}/items/a/`]: EMAIL });
+  renderAt("/events/new?item=a");
+  expect(await screen.findByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/?item=a");
+});
+
+test("a blank new event opens its own page after saving", async () => {
+  stubApi({ [`POST ${P}/events/`]: { id: "e9" } });
+  renderAt("/events/new");
+  await userEvent.type(screen.getByLabelText("Title"), "Crane");
+  await userEvent.click(screen.getByRole("button", { name: "Save event" }));
+  expect(await screen.findByText("At /events/e9")).toBeInTheDocument();
+});

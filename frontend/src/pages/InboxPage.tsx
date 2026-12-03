@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { projectPath, useBrief, useEvents, useItems, useProjectMutation } from "../api/queries";
+import { ItemPlacement } from "./inbox/ItemPlacement";
 import type { EventSummary, InboxTab, Item } from "../api/types";
 import { useProject } from "../app/ProjectContext";
 import { Failed, Loading } from "../app/Status";
@@ -13,70 +14,43 @@ const TABS: { id: InboxTab; label: string }[] = [
   { id: "not_relevant", label: "Not relevant" },
 ];
 
-function useItemActions(projectId: string) {
-  const path = (itemId: string, action: string) => projectPath(projectId, `items/${itemId}/${action}/`);
-  return {
-    link: useProjectMutation(projectId, ({ itemId, eventId }: { itemId: string; eventId: string }) =>
-      sendJson(path(itemId, "link"), "POST", { event_id: eventId }),
-    ),
-    unlink: useProjectMutation(projectId, (itemId: string) => sendJson(path(itemId, "unlink"), "POST")),
-    notRelevant: useProjectMutation(projectId, (itemId: string) => sendJson(path(itemId, "not-relevant"), "POST")),
-    createAndLink: useProjectMutation(projectId, async ({ itemId, title }: { itemId: string; title: string }) => {
-      const event = await sendJson<{ id: string }>(projectPath(projectId, "events/"), "POST", { title });
-      return sendJson(path(itemId, "link"), "POST", { event_id: event.id });
-    }),
-  };
+function cardTag(item: Item) {
+  if (item.event_title) return item.event_title;
+  if (item.tab === "action" && item.suggestion?.type === "existing_event") return `Suggested: ${item.suggestion.event_title}`;
+  if (item.tab === "action" && item.suggestion?.type === "new_event") return "Suggested new event";
+  return item.tab === "not_relevant" ? "Not relevant" : "No event yet";
 }
 
-function ItemCard({ item, events, expanded, onToggle }: { item: Item; events: EventSummary[]; expanded: boolean; onToggle: () => void }) {
-  const project = useProject();
-  const actions = useItemActions(project.id);
-  const [newTitle, setNewTitle] = useState("");
-  const failure = [actions.link, actions.unlink, actions.notRelevant, actions.createAndLink].find((action) => action.isError);
+function EmailDetails({ item }: { item: Item }) {
+  if (!item.email) return null;
+  const { direction, from, to, cc, attachments } = item.email;
+  return (
+    <div className="quiet small">
+      <p>{direction === "sent" ? "Sent" : "Received"} from {from} to {[...to, ...cc].join(", ") || "no listed recipients"}</p>
+      {attachments.length > 0 && <p>Attachments: {attachments.join(", ")}</p>}
+    </div>
+  );
+}
+
+function ItemCard(props: {
+  item: Item; events: EventSummary[]; expanded: boolean; onToggle: () => void; presetEventId: string | null; onFiled: (eventTitle: string) => void;
+}) {
+  const { item, expanded, onToggle } = props;
+  const suggested = !item.event_title && item.tab === "action" && item.suggestion !== null;
   return (
     <article className="card">
       <button type="button" className="card-head" aria-expanded={expanded} onClick={onToggle}>
         <span className="card-title">{item.title}</span>
         <span className="quiet small">{formatDate(item.occurred_on)}</span>
         <span className="card-tags">
-          <span className="tag">{item.event_title ?? (item.tab === "not_relevant" ? "Not relevant" : "No event yet")}</span>
+          <span className={suggested ? "tag tag-suggested" : "tag"}>{cardTag(item)}</span>
         </span>
       </button>
       {expanded && (
         <div className="card-body">
+          <EmailDetails item={item} />
           <p className="prewrap">{item.body || "No details were added."}</p>
-          {failure && <Failed error={failure.error} />}
-          <div className="row">
-            <label className="field">
-              Event
-              <select
-                value={item.event_id ?? ""}
-                onChange={(event) =>
-                  event.target.value
-                    ? actions.link.mutate({ itemId: item.id, eventId: event.target.value })
-                    : actions.unlink.mutate(item.id)
-                }
-              >
-                <option value="">No event</option>
-                {events.map((event) => <option key={event.id} value={event.id}>{event.title}</option>)}
-              </select>
-            </label>
-            <label className="field">
-              New event title
-              <input value={newTitle} onChange={(event) => setNewTitle(event.target.value)} />
-            </label>
-            <button
-              type="button"
-              className="btn"
-              disabled={!newTitle.trim()}
-              onClick={() => actions.createAndLink.mutate({ itemId: item.id, title: newTitle.trim() })}
-            >
-              Create event
-            </button>
-            {item.tab !== "not_relevant" && (
-              <button type="button" className="btn" onClick={() => actions.notRelevant.mutate(item.id)}>Mark not relevant</button>
-            )}
-          </div>
+          <ItemPlacement item={item} events={props.events} presetEventId={props.presetEventId} onFiled={props.onFiled} />
         </div>
       )}
     </article>
@@ -125,6 +99,7 @@ export function InboxPage() {
   const linkedId = params.get("item");
   const [chosenTab, setChosenTab] = useState<InboxTab | null>(null);
   const [expandedId, setExpandedId] = useState(linkedId);
+  const [notice, setNotice] = useState<string | null>(null);
 
   if (items.isPending) return <Loading />;
   if (items.isError) return <Failed error={items.error} />;
@@ -156,8 +131,9 @@ export function InboxPage() {
           </button>
         ))}
       </div>
+      {notice && <p className="notice-ok" role="status">{notice}</p>}
       <div className="stack" role="tabpanel">
-        {visible.length === 0 && <p className="quiet">Nothing here. Add a manual record to get started. Outlook emails will appear here once it's connected.</p>}
+        {visible.length === 0 && <p className="quiet">Nothing here. Emails appear once forwarding is on in Settings, or add a manual record.</p>}
         {visible.map((item) => (
           <ItemCard
             key={item.id}
@@ -165,6 +141,14 @@ export function InboxPage() {
             events={events.data ?? []}
             expanded={expandedId === item.id}
             onToggle={() => setExpandedId(expandedId === item.id ? null : item.id)}
+            presetEventId={item.id === linkedId ? params.get("event") : null}
+            onFiled={(eventTitle) => {
+              // Confirm, stay in Action required, and open the next item so the list can be worked through.
+              const next = visible[visible.indexOf(item) + 1] ?? visible[visible.indexOf(item) - 1];
+              setNotice(`Filed “${item.title}” under “${eventTitle}”.`);
+              setChosenTab(tab);
+              setExpandedId(tab === "action" && next ? next.id : null);
+            }}
           />
         ))}
       </div>

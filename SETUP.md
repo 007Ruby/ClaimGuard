@@ -153,3 +153,14 @@ An inbound email service gives you an address. Every email sent to it is posted 
 3. In Outlook, add a rule that **redirects** project emails to the Postmark inbound address. Redirect, unlike forward, keeps the original sender. To record sent emails, BCC the inbound address.
 
 Postmark has to reach the URL over the internet. Locally, run a tunnel such as `ngrok http 8000`, then use the tunnel's address in place of `localhost:5173` in the URL. Add the tunnel's host to `DJANGO_ALLOWED_HOSTS` in `backend/.env`.
+
+## How emails are sorted
+
+When an email arrives, Threadline suggests where it belongs:
+
+- A reply to an email that's already filed goes with that email's event, without asking the AI.
+- Otherwise the AI suggests an existing event or a new one. The email waits in **Action required** with the suggestion selected. Select **Save** to confirm it, or choose another event.
+- A suggested new event opens a filled-in form. Change anything you like and save. You're taken back to the email with the new event chosen, ready to save.
+- Emails the AI judges not relevant go straight to **Not relevant**, with the reason. **Move back to Action required** returns one and suggests an event for it.
+
+If the AI can't be reached, Threadline suggests the closest event by wording, and never files an email as not relevant. Every decision you make is recorded against its suggestion, so the AI's accuracy can be measured later.

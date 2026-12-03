@@ -37,15 +37,50 @@ class ItemWriteSerializer(serializers.Serializer):
     occurred_on = serializers.DateField()
 
 
+class EventCreateSerializer(EventSerializer):
+    # Set when the event comes from a suggested new event, so the suggestion is recorded as followed.
+    suggestion_id = serializers.UUIDField(required=False, write_only=True)
+
+    class Meta(EventSerializer.Meta):
+        fields = EventSerializer.Meta.fields + ["suggestion_id"]
+
+
 class ItemSerializer(serializers.ModelSerializer):
     occurred_on = serializers.SerializerMethodField()
     event_id = serializers.SerializerMethodField()
     event_title = serializers.CharField(source="active_event_title", read_only=True)
     tab = serializers.SerializerMethodField()
+    email = serializers.SerializerMethodField()
+    suggestion = serializers.SerializerMethodField()
 
     class Meta:
         model = Item
-        fields = ["id", "type", "title", "body", "occurred_on", "added_at", "event_id", "event_title", "tab"]
+        fields = ["id", "type", "title", "body", "occurred_on", "added_at", "event_id", "event_title", "tab", "email", "suggestion"]
+
+    def get_email(self, item):
+        detail = getattr(item, "email", None) if item.type == Item.Type.EMAIL else None
+        if detail is None:
+            return None
+        people = detail.from_to_cc
+        return {
+            "direction": detail.direction, "from": people.get("from", ""), "to": people.get("to", []),
+            "cc": people.get("cc", []), "attachments": people.get("attachments", []),
+        }
+
+    def get_suggestion(self, item):
+        """The suggestion still waiting for a person, or the AI's Not relevant call while it stands."""
+        for suggestion in getattr(item, "placement_suggestions", []):
+            waiting = suggestion.status == "pending"
+            auto_filed = suggestion.type == "not_relevant" and suggestion.decided_by_id is None and item.not_relevant
+            if waiting or auto_filed:
+                return {
+                    "id": str(suggestion.pk), "type": suggestion.type, "reason": suggestion.reason,
+                    "event_id": str(suggestion.event_id) if suggestion.event_id else None,
+                    "event_title": suggestion.event.title if suggestion.event else None,
+                    "title": suggestion.payload.get("title", ""), "description": suggestion.payload.get("description", ""),
+                    "occurred_on": suggestion.payload.get("occurred_on"),
+                }
+        return None
 
     def get_occurred_on(self, item):
         return item.occurred_at.date()
