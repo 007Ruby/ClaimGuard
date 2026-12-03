@@ -21,3 +21,8 @@ def test_setup_guide_explains_receiving_emails():
     guide = (ROOT / "SETUP.md").read_text()
     assert "load_emails records/fixtures/test_emails --demo" in guide
     assert "Include raw email content" in guide
+
+
+def test_setup_guide_explains_how_emails_are_sorted():
+    guide = (ROOT / "SETUP.md").read_text()
+    assert "## How emails are sorted" in guide and "Move back to Action required" in guide
