@@ -26,3 +26,8 @@ def test_setup_guide_explains_receiving_emails():
 def test_setup_guide_explains_how_emails_are_sorted():
     guide = (ROOT / "SETUP.md").read_text()
     assert "## How emails are sorted" in guide and "Move back to Action required" in guide
+
+
+def test_setup_guide_says_skills_and_events_are_optional():
+    guide = (ROOT / "SETUP.md").read_text()
+    assert "attaching an event is optional" in guide and "how Threadline itself works" in guide

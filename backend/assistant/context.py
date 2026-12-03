@@ -10,12 +10,14 @@ from assistant.models import Note
 from contracts.models import ContractPart
 from contracts.search import contract_strategy
 from records.event_search import similar_events
-from records.models import Event
+from records.models import AISuggestion, Event, Item, ItemEventLink
 from records.selectors import events_with_summary
 
 MAX_RECORD_CHARS = 1500
 MAX_RECORDS_PER_EVENT = 25
 MAX_EVENTS_LISTED = 60
+MAX_INBOX_ITEMS = 20
+MAX_INBOX_CHARS = 500
 
 
 @dataclass
@@ -50,6 +52,7 @@ class ContextBuilder:
             self._contract(question),
             self._events_overview(),
             self._event_records(question, attached_event_ids),
+            self._inbox(),
             self._statements(),
         ]
         text = "<context>\n" + "\n\n".join(section for section in sections if section) + "\n</context>"
@@ -124,6 +127,33 @@ class ContextBuilder:
         for deadline in event.deadlines.order_by("due_date"):
             lines.append(f"Due date: {deadline.action}, {deadline.due_date or 'no fixed date'} ({deadline.get_status_display().lower()})")
         return "\n".join(lines)
+
+    def _inbox(self):
+        """Items waiting in Action required, so the chatbot can answer about what's still undecided."""
+        waiting = (
+            Item.objects.filter(project=self.project, type__in=[Item.Type.EMAIL, Item.Type.MANUAL], not_relevant=False)
+            # A subquery, because excluding on the link table directly also drops items that were never linked.
+            .exclude(pk__in=ItemEventLink.objects.filter(unlinked_at__isnull=True).values("item_id"))
+            .select_related("email").order_by("-occurred_at")[:MAX_INBOX_ITEMS]
+        )
+        lines = []
+        for item in waiting:
+            body = item.body[:MAX_INBOX_CHARS] + ("…" if len(item.body) > MAX_INBOX_CHARS else "")
+            key = self._add("I", kind="item", label=item.title, excerpt=body, item_id=str(item.pk))
+            sender = getattr(item, "email", None)
+            source = f"email from {sender.from_to_cc.get('from', '')}" if sender else "manual record"
+            lines.append(f"[{key}] {item.occurred_at.date()} {source}: {item.title}{self._suggested(item)}\n{body}")
+        if not lines:
+            return ""
+        return "<inbox>\nItems in Action required, waiting for an event decision:\n" + "\n\n".join(lines) + "\n</inbox>"
+
+    def _suggested(self, item):
+        suggestion = item.suggestions.filter(status=AISuggestion.Status.PENDING).select_related("event").first()
+        if suggestion is None:
+            return ""
+        if suggestion.event:
+            return f" (suggested event: {suggestion.event.title})"
+        return f" (suggested new event: {suggestion.payload.get('title', '')})"
 
     def _statements(self):
         notes = Note.objects.filter(project=self.project, note_type=Note.NoteType.CONTRACT_STATEMENT)

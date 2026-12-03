@@ -58,6 +58,8 @@ class ChatMessage(CompanyOwnedModel):
     rating = models.SmallIntegerField(null=True, blank=True)
     rating_reason = models.TextField(blank=True)
     trace_id = models.CharField(max_length=100, blank=True)
+    # The draft document a skill saved from this answer, so its event can be confirmed later.
+    draft = models.ForeignKey("records.Item", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
 
 class Citation(CompanyOwnedModel):

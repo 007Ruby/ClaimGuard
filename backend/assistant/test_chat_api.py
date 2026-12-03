@@ -76,7 +76,7 @@ def test_ai_failure_returns_a_retry_message(manager_api, project):
 
 def test_invalid_requests_are_refused(manager_api, project, event):
     assert ask(manager_api, project, message="").status_code == 400
-    assert ask(manager_api, project, skill="rfi").status_code == 400
+    assert ask(manager_api, project, skill="poem").status_code == 400
     assert ask(manager_api, project, event_ids=["not-a-uuid"]).status_code == 400
 
 

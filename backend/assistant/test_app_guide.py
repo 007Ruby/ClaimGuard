@@ -1,0 +1,24 @@
+import re
+from pathlib import Path
+
+from assistant.app_guide import APP_GUIDE
+from assistant.prompts import build_instructions
+
+SHELL = Path(__file__).resolve().parents[2] / "frontend" / "src" / "app" / "AppShell.tsx"
+
+
+def test_every_menu_page_is_described():
+    labels = re.findall(r"<NavLink[^>]*>(?:<\w+ />)?\s*([A-Z]\w+)</NavLink>", SHELL.read_text())
+    assert len(labels) == 5
+    for label in labels:
+        assert f"\n{label}\n" in APP_GUIDE, f"{label} isn't described in the app guide"
+
+
+def test_guide_covers_the_confirm_steps_and_limits():
+    for phrase in ["nothing is filed until", "Nothing is ever sent", "Move back to Action required", "Not available yet"]:
+        assert phrase in APP_GUIDE
+
+
+def test_instructions_include_the_guide_and_say_when_to_use_it():
+    text = build_instructions()
+    assert "THREADLINE APP GUIDE" in text and "answer from the APP GUIDE" in text

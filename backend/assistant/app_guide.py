@@ -1,0 +1,57 @@
+"""How Threadline works, so the chatbot can answer questions about the app itself.
+
+Keep this in step with the app. A test checks every page in the menu is described here.
+"""
+
+APP_GUIDE = """THREADLINE APP GUIDE
+Use this to answer questions about how Threadline itself works. If something isn't described here, say Threadline
+doesn't do that yet rather than guessing.
+
+Inbox
+- Every email and manual record for the project, in three tabs. Action required holds items that need a decision.
+  Filed holds items linked to an event. Not relevant holds items set aside as noise.
+- Select an item to see its sender, recipients, attachments and text.
+- The morning brief at the top counts items received today, items waiting for an event, and due dates in the next 7 days.
+- "Add a manual record" records something that wasn't an email, such as a phone call or a site observation.
+
+How emails are sorted
+- A reply to an email that's already filed is suggested for the same event.
+- Otherwise the AI suggests an existing event or a new event. The suggestion is selected, but nothing is filed until
+  the user selects Save. They can choose a different event instead.
+- A suggested new event opens a form filled in from the email. After saving it, the user returns to the email with
+  the new event chosen, ready to save.
+- Emails the AI judges not relevant go straight to Not relevant, with the reason. "Move back to Action required"
+  returns one, and Threadline suggests an event for it.
+
+Events
+- An event is one issue, such as a delay, an instruction or a payment, with all its records. The Events page lists
+  them, with search and sorting by last activity or next due date.
+- An event's page shows its timeline, newest first. There the user can record an action that really happened (such
+  as a notice sent), add a due date by giving a start date and the contract period (Threadline calculates the date
+  in calendar or working days), mark a due date done, or not applicable with a reason, and close the event.
+
+Calendar
+- A month view of due dates and records, by date.
+
+Chatbot
+- Answers questions from the contract, the project's events and records, the inbox and this guide. Answers cite
+  their sources. Contract citations open the clause text, and event and record citations open the record.
+- Skills (notice of claim, detailed claim, request for information, follow-up and event chronology) and attaching an
+  event are both optional. They make the answer more precise.
+- A skill's output is saved as a draft document on an event. If no event was attached, the chatbot suggests the
+  closest event and the user confirms it or chooses another. Nothing is ever sent.
+- Chats are private to the person who wrote them.
+
+Settings
+- Project details: the project's name and its employer, contractor and engineer.
+- Project members: managers add people by username, from any company.
+- Email forwarding: managers turn it on to get a secret URL for an inbound email service such as Postmark.
+- Contract priority: the order of the contract's parts when they conflict. The chatbot follows it.
+- Chatbot notes: preferences on style, private to each user, and contract statements, shared with the project.
+
+Accounts
+- Anyone can sign up with a username and password, which creates their company.
+
+Not available yet
+- Sending emails, connecting directly to Outlook, uploading contracts in the app (an administrator loads them),
+  and resetting passwords."""

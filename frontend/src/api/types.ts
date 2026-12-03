@@ -113,12 +113,21 @@ export interface Citation {
   item_id: string | null;
 }
 
+export interface DraftState {
+  item_id: string;
+  title: string;
+  event_id: string | null;
+  event_title: string | null;
+  confirmed: boolean;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
   created_at: string;
   citations: Citation[];
+  draft: DraftState | null;
 }
 
 export interface ChatThreadSummary {
@@ -143,7 +152,7 @@ export interface Skill {
 export interface AskResponse {
   thread_id: string;
   message: ChatMessage;
-  draft: { item_id: string; event_id: string; title: string } | null;
+  draft: DraftState | null;
 }
 
 export interface Forwarding {

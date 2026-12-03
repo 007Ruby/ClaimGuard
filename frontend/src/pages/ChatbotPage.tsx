@@ -1,11 +1,30 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
 import { projectPath, useChatThread, useChatThreads, useEvents, useProjectMutation, useSkills } from "../api/queries";
-import type { AskResponse } from "../api/types";
+import type { AskResponse, ChatMessage } from "../api/types";
 import { useProject } from "../app/ProjectContext";
 import { Failed } from "../app/Status";
 import { sendJson } from "../lib/api";
+import { DraftNotice } from "./chat/DraftNotice";
 import { MessageText } from "./chat/MessageText";
+
+const STARTERS = [
+  "What notice period applies to a contractor's claim?",
+  "Summarise where each open event stands",
+  "Which inbox emails still need an event?",
+  "How do I turn on email forwarding?",
+];
+
+function Message({ message, events }: { message: ChatMessage; events: ReturnType<typeof useEvents>["data"] }) {
+  if (message.role === "user") {
+    return <div className="msg msg-user"><p className="prewrap">{message.content}</p></div>;
+  }
+  return (
+    <div className="msg msg-bot">
+      <MessageText content={message.content} citations={message.citations} />
+      {message.draft && <DraftNotice key={`${message.draft.item_id}-${message.draft.confirmed}`} draft={message.draft} events={events ?? []} />}
+    </div>
+  );
+}
 
 export function ChatbotPage() {
   const project = useProject();
@@ -17,105 +36,149 @@ export function ChatbotPage() {
   const [text, setText] = useState("");
   const [skillKey, setSkillKey] = useState("");
   const [attached, setAttached] = useState<string[]>([]);
-  const [draft, setDraft] = useState<AskResponse["draft"]>(null);
+  const [pendingQuestion, setPendingQuestion] = useState<string | null>(null);
   const ask = useProjectMutation(project.id, (body: object) => sendJson<AskResponse>(projectPath(project.id, "chats/"), "POST", body));
+  const end = useRef<HTMLDivElement>(null);
 
+  const messages = threadId ? thread.data?.messages ?? [] : [];
   const skill = skills.find((candidate) => candidate.key === skillKey);
-  const needsOneEvent = Boolean(skill?.needs_event) && attached.length !== 1;
-  const canAsk = Boolean(text.trim()) && !needsOneEvent && !ask.isPending;
+  const tooManyEvents = Boolean(skill) && attached.length > 1;
+  const canSend = Boolean(text.trim()) && !tooManyEvents && !ask.isPending;
 
-  const send = () =>
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: "end" });
+  }, [messages.length, pendingQuestion]);
+
+  const send = () => {
+    const question = text.trim();
+    setPendingQuestion(question);
+    setText("");
     ask.mutate(
-      { message: text.trim(), thread_id: threadId, skill: skillKey || null, event_ids: attached },
+      { message: question, thread_id: threadId, skill: skillKey || null, event_ids: attached },
       {
-        onSuccess: (response) => {
-          setThreadId(response.thread_id);
-          setText("");
-          setDraft(response.draft);
-        },
+        onSuccess: (response) => setThreadId(response.thread_id),
+        onError: () => setText(question),  // Keep the question, so nothing is lost on failure.
+        onSettled: () => setPendingQuestion(null),
       },
     );
+  };
+
+  const openThread = (id: string | null) => {
+    setThreadId(id);
+    ask.reset();
+  };
 
   return (
-    <div className="chat-layout">
-      <aside className="chat-threads" aria-label="Chats">
-        <button type="button" className="btn btn-primary" onClick={() => { setThreadId(null); setDraft(null); }}>New chat</button>
+    <div className="chat-app">
+      <h1 className="sr-only">Chatbot</h1>
+      <aside className="chat-sidebar" aria-label="Chats">
+        <button type="button" className="btn new-chat" onClick={() => openThread(null)}>+ New chat</button>
+        <p className="chat-sidebar-label">Recent</p>
         <ul>
           {threads.data?.map((item) => (
             <li key={item.id}>
-              <button type="button" className={item.id === threadId ? "thread active" : "thread"} onClick={() => { setThreadId(item.id); setDraft(null); }}>
+              <button type="button" className="thread" aria-current={item.id === threadId ? "true" : undefined} onClick={() => openThread(item.id)}>
                 {item.title}
               </button>
             </li>
           ))}
         </ul>
+        {threads.data?.length === 0 && <p className="quiet small">No chats yet.</p>}
       </aside>
-      <div className="chat">
-        <h1>Chatbot</h1>
-        <div className="chat-log" aria-live="polite">
-          {!threadId && <p className="quiet">Ask about the contract or your project records. Answers cite their sources, which you can open.</p>}
-          {thread.data?.messages.map((message) => (
-            <div key={message.id} className={message.role === "user" ? "bubble bubble-user" : "bubble"}>
-              {message.role === "user" ? <p className="prewrap">{message.content}</p> : <MessageText content={message.content} citations={message.citations} />}
-            </div>
-          ))}
-          {ask.isPending && <p className="quiet">Reading the contract and records…</p>}
-          {draft && (
-            <p className="notice-ok" role="status">
-              Draft saved to the event as “{draft.title}”. <Link to={`/events/${draft.event_id}?item=${draft.item_id}`}>Open it</Link>. Nothing was sent.
-            </p>
-          )}
-        </div>
-        {ask.isError && <Failed error={ask.error} />}
-        <div className="row">
-          <label className="field">
-            Skill
-            <select value={skillKey} onChange={(event) => setSkillKey(event.target.value)}>
-              <option value="">Answer a question</option>
-              {skills.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
-            </select>
-          </label>
-          <label className="field">
-            Attach an event
-            <select
-              value=""
-              onChange={(event) => {
-                const id = event.target.value;
-                if (id) setAttached((current) => (current.includes(id) ? current : [...current, id]));
-              }}
-            >
-              <option value="">Choose an event</option>
-              {events.map((event) => <option key={event.id} value={event.id}>{event.title}</option>)}
-            </select>
-          </label>
-        </div>
-        {skill && <p className="quiet small">{skill.description}{needsOneEvent ? " Attach exactly one event to use it." : ""}</p>}
-        {attached.length > 0 && (
-          <div className="card-tags">
-            {attached.map((id) => {
-              const title = events.find((event) => event.id === id)?.title ?? "";
-              return (
-                <button key={id} type="button" className="tag tag-remove" aria-label={`Remove ${title}`} onClick={() => setAttached((current) => current.filter((value) => value !== id))}>
-                  {title} ×
-                </button>
-              );
-            })}
+
+      <section className="chat-main" aria-label="Conversation">
+        <div className="chat-scroll" aria-live="polite">
+          <div className="chat-column">
+            {messages.length === 0 && !pendingQuestion ? (
+              <div className="chat-empty">
+                <h2>What can I help with?</h2>
+                <p className="quiet">Ask about the contract, your events and inbox, or how Threadline works. Answers cite their sources.</p>
+                <div className="starters">
+                  {STARTERS.map((starter) => (
+                    <button key={starter} type="button" className="starter" onClick={() => setText(starter)}>{starter}</button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              messages.map((message) => <Message key={message.id} message={message} events={events} />)
+            )}
+            {pendingQuestion && (
+              <>
+                <div className="msg msg-user"><p className="prewrap">{pendingQuestion}</p></div>
+                <div className="msg msg-bot"><p className="quiet">Reading the contract and records…</p></div>
+              </>
+            )}
+            {ask.isError && <Failed error={ask.error} />}
+            <div ref={end} />
           </div>
-        )}
+        </div>
+
         <form
-          className="chat-form"
+          className="composer"
           onSubmit={(event) => {
             event.preventDefault();
-            if (canAsk) send();
+            if (canSend) send();
           }}
         >
-          <label className="field">
-            Your question
-            <textarea rows={3} value={text} onChange={(event) => setText(event.target.value)} />
-          </label>
-          <button type="submit" className="btn btn-primary" disabled={!canAsk}>{skill ? `Draft ${skill.label.toLowerCase()}` : "Ask"}</button>
+          <div className="composer-box">
+            {attached.length > 0 && (
+              <div className="card-tags">
+                {attached.map((id) => {
+                  const title = events.find((event) => event.id === id)?.title ?? "";
+                  return (
+                    <button key={id} type="button" className="tag tag-remove" aria-label={`Remove ${title}`} onClick={() => setAttached((current) => current.filter((value) => value !== id))}>
+                      {title} ×
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <textarea
+              aria-label="Your question"
+              placeholder="Ask anything about this project"
+              rows={2}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              onKeyDown={(event) => {
+                // Enter sends, and Shift+Enter starts a new line, as in other chat apps.
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  if (canSend) send();
+                }
+              }}
+            />
+            <div className="composer-bar">
+              <label className="mini-field">
+                Skill
+                <select aria-label="Skill (optional)" value={skillKey} onChange={(event) => setSkillKey(event.target.value)}>
+                  <option value="">None</option>
+                  {skills.map((item) => <option key={item.key} value={item.key}>{item.label}</option>)}
+                </select>
+              </label>
+              <label className="mini-field">
+                Event
+                <select
+                  aria-label="Event (optional)"
+                  value=""
+                  onChange={(event) => {
+                    const id = event.target.value;
+                    if (id) setAttached((current) => (current.includes(id) ? current : [...current, id]));
+                  }}
+                >
+                  <option value="">Attach…</option>
+                  {events.map((event) => <option key={event.id} value={event.id}>{event.title}</option>)}
+                </select>
+              </label>
+              <button type="submit" className="send" aria-label="Send" disabled={!canSend}>↑</button>
+            </div>
+          </div>
+          <p className="composer-hint">
+            Skill and event are optional. They make the answer more precise. Without them, the chatbot finds related events itself.
+            {skill && ` ${skill.label}: ${skill.description}`}
+            {tooManyEvents && " Attach one event for a skill, or none."}
+          </p>
         </form>
-      </div>
+      </section>
     </div>
   );
 }
