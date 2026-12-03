@@ -8,13 +8,14 @@ import { InboxPage } from "./InboxPage";
 
 const P = "/api/projects/p1";
 const item = (id: string, tab: Item["tab"], extra: Partial<Item> = {}): Item => ({
-  id, type: "manual", title: `Record ${id}`, body: `Body ${id}`, occurred_on: "2026-11-04", added_at: "", event_id: null, event_title: null, tab, ...extra,
+  id, type: "manual", title: `Record ${id}`, body: `Body ${id}`, occurred_on: "2026-11-04", added_at: "", event_id: null, event_title: null, tab,
+  email: null, suggestion: null, ...extra,
 });
 
 function setup(items: Item[], extra: Record<string, unknown> = {}) {
   return stubApi({
     [`GET ${P}/items/`]: items,
-    [`GET ${P}/events/`]: [{ id: "e1", title: "Drawings delay" }],
+    [`GET ${P}/events/`]: [{ id: "e1", title: "Drawings delay" }, { id: "e2", title: "Crane breakdown" }],
     [`GET ${P}/brief/`]: { new_today: 2, decisions_needed: 3, due_soon: 1 },
     ...extra,
   });
@@ -38,25 +39,21 @@ test("tabs filter items by the server's tab", async () => {
   expect(screen.getByRole("button", { name: /Record b/ })).toBeInTheDocument();
 });
 
-test("linking an item calls the API", async () => {
+test("choosing an event files nothing until Save is selected", async () => {
   const api = setup([item("a", "action")], { [`POST ${P}/items/a/link/`]: {} });
   renderInProject(<InboxPage />);
   await userEvent.click(await screen.findByRole("button", { name: /Record a/ }));
   await userEvent.selectOptions(screen.getByLabelText("Event"), "Drawings delay");
+  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([]);
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_id: "e1" }]);
 });
 
-test("creating an event creates it, then links the item", async () => {
-  const api = setup([item("a", "action")], {
-    [`POST ${P}/events/`]: { id: "e2" },
-    [`POST ${P}/items/a/link/`]: {},
-  });
+test("a new event is made on its own page for this item", async () => {
+  setup([item("a", "action")]);
   renderInProject(<InboxPage />);
   await userEvent.click(await screen.findByRole("button", { name: /Record a/ }));
-  await userEvent.type(screen.getByLabelText("New event title"), "Crane");
-  await userEvent.click(screen.getByRole("button", { name: "Create event" }));
-  expect(api.sent(`POST ${P}/events/`)).toEqual([{ title: "Crane" }]);
-  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_id: "e2" }]);
+  expect(screen.getByRole("link", { name: "New event" })).toHaveAttribute("href", "/events/new?item=a");
 });
 
 test("marking not relevant calls the API", async () => {

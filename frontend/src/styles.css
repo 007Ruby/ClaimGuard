@@ -179,3 +179,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .cite-excerpt { display: grid; gap: 4px; margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid var(--line); background: var(--sheet); font-size: 14px; }
 .notice-ok { padding: 8px 12px; border-left: 3px solid var(--ok); background: #eaf4ef; font-size: 14px; }
 @media (max-width: 760px) { .chat-layout { grid-template-columns: minmax(0, 1fr); } }
+
+.suggestion { margin: 0; padding: 8px 12px; border-left: 3px solid var(--line); background: var(--line-tint); font-size: 14px; }
+.tag-suggested { border-style: dashed; }
+.narrow { max-width: 640px; }

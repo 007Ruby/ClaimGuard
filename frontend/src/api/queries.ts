@@ -16,6 +16,13 @@ export const useMembers = (projectId: string) => useProjectQuery<Member[]>(proje
 export const useEvents = (projectId: string) => useProjectQuery<EventSummary[]>(projectId, "events/");
 export const useEvent = (projectId: string, eventId: string) => useProjectQuery<EventDetail>(projectId, `events/${eventId}/`);
 export const useItems = (projectId: string) => useProjectQuery<Item[]>(projectId, "items/");
+export function useItem(projectId: string, itemId: string | null) {
+  return useQuery({
+    queryKey: [...scope(projectId), `items/${itemId}/`],
+    queryFn: () => api<Item>(projectPath(projectId, `items/${itemId}/`)),
+    enabled: itemId !== null,
+  });
+}
 export const useBrief = (projectId: string) => useProjectQuery<Brief>(projectId, "brief/");
 export const useCalendar = (projectId: string, month: string) => useProjectQuery<CalendarMonth>(projectId, `calendar/?month=${month}`);
 export const useContract = (projectId: string) => useProjectQuery<ContractSummary>(projectId, "contract/");

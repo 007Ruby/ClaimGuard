@@ -45,6 +45,25 @@ export interface EventDetail extends Omit<EventSummary, "item_count" | "last_act
 
 export type InboxTab = "action" | "filed" | "not_relevant";
 
+export interface Suggestion {
+  id: string;
+  type: "existing_event" | "new_event" | "not_relevant";
+  reason: string;
+  event_id: string | null;
+  event_title: string | null;
+  title: string;
+  description: string;
+  occurred_on: string | null;
+}
+
+export interface EmailInfo {
+  direction: "received" | "sent";
+  from: string;
+  to: string[];
+  cc: string[];
+  attachments: string[];
+}
+
 export interface Item {
   id: string;
   type: string;
@@ -55,6 +74,8 @@ export interface Item {
   event_id: string | null;
   event_title: string | null;
   tab: InboxTab;
+  email: EmailInfo | null;
+  suggestion: Suggestion | null;
 }
 
 export interface Brief {

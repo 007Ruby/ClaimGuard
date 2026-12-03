@@ -6,6 +6,7 @@ import { ChatbotPage } from "./pages/ChatbotPage";
 import { EventDetailPage } from "./pages/EventDetailPage";
 import { EventsPage } from "./pages/EventsPage";
 import { InboxPage } from "./pages/InboxPage";
+import { NewEventPage } from "./pages/NewEventPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SignInPage } from "./pages/SignInPage";
 import { SignUpPage } from "./pages/SignUpPage";
@@ -19,6 +20,7 @@ export function App() {
         <Route element={<AppShell />}>
           <Route index element={<InboxPage />} />
           <Route path="events" element={<EventsPage />} />
+          <Route path="events/new" element={<NewEventPage />} />
           <Route path="events/:eventId" element={<EventDetailPage />} />
           <Route path="calendar" element={<CalendarPage />} />
           <Route path="chatbot" element={<ChatbotPage />} />
