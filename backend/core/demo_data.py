@@ -7,6 +7,7 @@ USERNAME = "demo"
 PASSWORD = "ReemGardens2026"
 
 COMPANY = "BuildCo Contracting LLC (demo)"
+MAILBOX_ADDRESS = "commercial@buildco.example"
 PROJECT = {
     "name": "Reem Gardens — Package 2",
     "employer_name": "SAMA Real Estate Development LLC",
