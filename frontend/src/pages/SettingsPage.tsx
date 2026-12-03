@@ -5,6 +5,7 @@ import { useProject } from "../app/ProjectContext";
 import { Failed } from "../app/Status";
 import { sendJson } from "../lib/api";
 import { ContractPriority } from "./ContractPriority";
+import { EmailForwarding } from "./EmailForwarding";
 
 function ProjectDetails({ project }: { project: Project }) {
   const [fields, setFields] = useState({
@@ -124,6 +125,7 @@ export function SettingsPage() {
       <h1>Settings</h1>
       <ProjectDetails project={project} />
       {project.can_manage && <Members project={project} />}
+      <EmailForwarding projectId={project.id} />
       <ContractPriority projectId={project.id} />
       <section className="panel" aria-label="Chatbot notes">
         <h2>Chatbot notes</h2>
@@ -134,7 +136,6 @@ export function SettingsPage() {
       <section className="panel" aria-label="Not available yet">
         <h2>Coming later</h2>
         <div className="row">
-          <button type="button" className="btn" disabled>Connect Outlook (not available yet)</button>
           <button type="button" className="btn" disabled>Upload contract (not available yet)</button>
         </div>
       </section>

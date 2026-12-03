@@ -64,6 +64,5 @@ test("a note can be deleted", async () => {
 test("unbuilt features are clearly unavailable", () => {
   stubApi(BASE);
   renderInProject(<SettingsPage />);
-  expect(screen.getByRole("button", { name: /Connect Outlook/ })).toBeDisabled();
   expect(screen.getByRole("button", { name: /Upload contract/ })).toBeDisabled();
 });

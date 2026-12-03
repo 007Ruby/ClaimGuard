@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
-import type { Brief, CalendarMonth, ChatThreadDetail, ChatThreadSummary, ContractSummary, EventDetail, Skill, EventSummary, Item, Member, Note, Project } from "./types";
+import type { Brief, CalendarMonth, ChatThreadDetail, ChatThreadSummary, ContractSummary, EventDetail, Forwarding, Skill, EventSummary, Item, Member, Note, Project } from "./types";
 
 export const projectPath = (projectId: string, suffix = "") => `/api/projects/${projectId}/${suffix}`;
 
@@ -28,6 +28,7 @@ export function useChatThread(projectId: string, threadId: string | null) {
     enabled: threadId !== null,
   });
 }
+export const useForwarding = (projectId: string) => useProjectQuery<Forwarding>(projectId, "forwarding/");
 export const useNotes = (projectId: string) => useProjectQuery<Note[]>(projectId, "notes/");
 
 /** Runs a change, then refreshes every page's data for the project. */
