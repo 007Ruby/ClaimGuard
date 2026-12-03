@@ -1,0 +1,43 @@
+"""Turn a raw email into an inbox item. Every route in, real or for testing, goes through receive_email."""
+from django.db import IntegrityError, transaction
+
+from audit.services import record_audit
+from records.email_parsing import parse_email
+from records.models import EmailDetail, Item
+
+
+def _parent(project, message_ids):
+    """The project's email this one replies to, if Threadline has it."""
+    if not message_ids:
+        return None
+    found = {
+        detail.internet_message_id: detail.item
+        for detail in EmailDetail.objects.filter(item__project=project, internet_message_id__in=message_ids).select_related("item")
+    }
+    return next((found[message_id] for message_id in message_ids if message_id in found), None)
+
+
+def receive_email(mailbox, raw):
+    """Store one email. Returns (item, created). Receiving the same email again changes nothing."""
+    parsed = parse_email(raw)
+    existing = EmailDetail.objects.filter(mailbox=mailbox, graph_message_id=parsed.message_id).first()
+    if existing:
+        return existing.item, False
+    project = mailbox.project
+    sent = bool(mailbox.address) and parsed.sender_address == mailbox.address.lower()
+    try:
+        with transaction.atomic():
+            item = Item.objects.create(
+                project=project, type=Item.Type.EMAIL, title=parsed.subject, body=parsed.body,
+                occurred_at=parsed.sent_at, responds_to=_parent(project, parsed.replies_to),
+            )
+            EmailDetail.objects.create(
+                item=item, mailbox=mailbox, graph_message_id=parsed.message_id, internet_message_id=parsed.message_id,
+                direction=EmailDetail.Direction.SENT if sent else EmailDetail.Direction.RECEIVED,
+                from_to_cc={"from": parsed.sender, "to": parsed.to, "cc": parsed.cc, "attachments": parsed.attachments},
+            )
+            record_audit(None, "email.received", item, company=project.company, message_id=parsed.message_id)
+    except IntegrityError:
+        # The same email arrived twice at once. The unique constraint kept one copy.
+        return EmailDetail.objects.get(mailbox=mailbox, graph_message_id=parsed.message_id).item, False
+    return item, True

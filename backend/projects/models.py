@@ -28,7 +28,12 @@ class MailboxConnection(ProjectOwnedModel):
         DISCONNECTED = "disconnected", "Disconnected"
 
     project = models.OneToOneField(Project, on_delete=models.CASCADE, related_name="mailbox")
-    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="mailbox")
+    # Who set the mailbox up. One person can set up forwarding for several projects.
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="mailboxes")
+    # The project's own address. Emails sent from it are recorded as sent rather than received.
+    address = models.EmailField(blank=True)
+    # SHA-256 of the secret in the forwarding URL. The secret itself is never stored.
+    inbound_token_hash = models.CharField(max_length=64, unique=True, null=True, blank=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
     connected_at = models.DateTimeField()
     subscription_id = models.CharField(max_length=200, blank=True)
