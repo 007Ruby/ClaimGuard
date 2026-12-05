@@ -252,3 +252,9 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .feedback-row .linklike[aria-pressed="true"] { font-weight: 600; }
 .report-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .report-table th, .report-table td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+.review-layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; }
+.review-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.review-list .thread { white-space: normal; }
+.review-filter { max-width: 240px; }
+.raw-json { max-height: 320px; overflow: auto; padding: 8px; background: var(--paper); font-size: 12px; }
+@media (max-width: 760px) { .review-layout { grid-template-columns: minmax(0, 1fr); } }
