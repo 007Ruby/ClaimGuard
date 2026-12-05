@@ -2,6 +2,7 @@ from django.urls import include, path
 
 from core.views import HealthView
 from records.inbound import inbound_email
+from reports.urls import project_urlpatterns as report_urls, staff_urlpatterns as review_urls
 
 urlpatterns = [
     path("api/health/", HealthView.as_view()),
@@ -11,4 +12,6 @@ urlpatterns = [
     path("api/projects/<uuid:project_id>/", include("records.urls")),
     path("api/projects/<uuid:project_id>/", include("assistant.urls")),
     path("api/projects/<uuid:project_id>/", include("contracts.urls")),
+    path("api/projects/<uuid:project_id>/", include(report_urls)),
+    path("api/review/", include(review_urls)),
 ]

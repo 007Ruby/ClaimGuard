@@ -41,7 +41,7 @@ class MessageSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ChatMessage
-        fields = ["id", "role", "content", "created_at", "citations", "draft"]
+        fields = ["id", "role", "content", "created_at", "citations", "draft", "rating"]
 
     def get_draft(self, message):
         return draft_state(message.draft)
@@ -110,6 +110,22 @@ class DraftConfirmView(ProjectAPIView):
         serializer.is_valid(raise_exception=True)
         record_services.link_item(request.user, item, serializer.validated_data["event_id"])
         return Response(draft_state(item))
+
+
+class MessageRatingView(ProjectAPIView):
+    """Mark one of your answers helpful, or clear the rating. Not helpful goes through a report instead."""
+
+    def post(self, request, project_id, message_id):
+        message = get_object_or_404(
+            ChatMessage, pk=message_id, role=ChatMessage.Role.ASSISTANT,
+            thread__project=self.project, thread__user=request.user,
+        )
+        rating = request.data.get("rating")
+        if rating not in (1, None):
+            raise serializers.ValidationError({"rating": "Use 1 for helpful, or null to clear it."})
+        message.rating = rating
+        message.save(update_fields=["rating"])
+        return Response({"rating": message.rating})
 
 
 class ThreadDetailView(ProjectAPIView):

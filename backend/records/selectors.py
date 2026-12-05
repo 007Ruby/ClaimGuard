@@ -122,6 +122,8 @@ def build_timeline(event):
                 "body": f"{deadline.period_days} {deadline.get_day_basis_display().lower()} from {deadline.start_date}.",
                 "responds_to_id": None,
                 "status": deadline.status,
+                # AI due dates can be reported when they turn out not to apply.
+                "origin": "ai" if deadline.suggestion_id else "manual",
             }
         )
     return sorted(entries, key=lambda entry: entry["date"], reverse=True)

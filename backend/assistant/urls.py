@@ -9,4 +9,5 @@ urlpatterns = [
     path("chats/", chat_api.ThreadListView.as_view()),
     path("chats/<uuid:thread_id>/", chat_api.ThreadDetailView.as_view()),
     path("chats/drafts/<uuid:item_id>/confirm/", chat_api.DraftConfirmView.as_view()),
+    path("chats/messages/<uuid:message_id>/rating/", chat_api.MessageRatingView.as_view()),
 ]
