@@ -16,9 +16,10 @@ class EventSummarySerializer(EventSerializer):
     item_count = serializers.IntegerField(read_only=True)
     last_activity = serializers.DateTimeField(read_only=True)
     next_due = serializers.DateField(read_only=True)
+    next_due_id = serializers.UUIDField(read_only=True)
 
     class Meta(EventSerializer.Meta):
-        fields = EventSerializer.Meta.fields + ["item_count", "last_activity", "next_due"]
+        fields = EventSerializer.Meta.fields + ["item_count", "last_activity", "next_due", "next_due_id"]
 
 
 class ProjectEventField(serializers.Field):
@@ -97,9 +98,21 @@ class LinkSerializer(serializers.Serializer):
 
 
 class DeadlineCreateSerializer(serializers.ModelSerializer):
+    # Optional: the record on this event that starts the period.
+    source_item_id = serializers.UUIDField(required=False, write_only=True)
+
+    class Meta:
+        model = Deadline
+        fields = ["action", "start_date", "period_days", "day_basis", "source_item_id"]
+
+
+class DueDateChangesSerializer(serializers.ModelSerializer):
+    """Details a person may change before confirming a suggested due date."""
+
     class Meta:
         model = Deadline
         fields = ["action", "start_date", "period_days", "day_basis"]
+        extra_kwargs = {field: {"required": False} for field in fields}
 
 
 class DeadlineUpdateSerializer(serializers.ModelSerializer):

@@ -230,3 +230,14 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .clause-flash { border-left-color: var(--line); background: var(--line-tint); }
 .quote-flash { padding: 1px 0; background: #ffe58a; color: inherit; }
 @media (max-width: 760px) { .contract-page { grid-template-columns: minmax(0, 1fr); } .contract-contents { position: static; } }
+
+/* Due date sources: the Why? popup and suggested due dates. */
+.why { position: relative; display: inline-block; }
+.why-button { padding: 0 6px; border: 1px solid var(--rule); border-radius: 999px; background: #fff; font-size: 12px; cursor: pointer; }
+.why-popup { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; display: grid; gap: 8px; width: min(420px, 85vw); padding: 12px 14px; border: 1px solid var(--rule); border-radius: 8px; background: #fff; box-shadow: 0 6px 18px rgba(21, 38, 58, 0.15); font-size: 14px; font-weight: normal; text-align: left; }
+.source-details { display: grid; gap: 6px; }
+.source-details p { margin: 0; }
+.suggested-due { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--attention); border-radius: 8px; background: var(--attention-tint); }
+.timeline-row { display: flex; align-items: center; gap: 8px; }
+.timeline-row .timeline-head { flex: 1; }
+.event-card-wrap { display: grid; gap: 6px; align-content: start; }

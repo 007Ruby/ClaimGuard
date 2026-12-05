@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { projectPath, useEvents, useProjectMutation } from "../api/queries";
 import { useProject } from "../app/ProjectContext";
+import { WhyButton } from "./sources/WhyButton";
 import { Failed, Loading } from "../app/Status";
 import { formatDate } from "../data/dates";
 import { sendJson } from "../lib/api";
@@ -61,12 +62,16 @@ export function EventsPage() {
       {cards.length === 0 && <p className="quiet">No events to show. Create an event, or clear the search.</p>}
       <div className="event-grid">
         {cards.map((event) => (
-          <Link key={event.id} to={`/events/${event.id}`} className="event-card">
-            <h2>{event.title}</h2>
-            <p className="quiet small">{event.status === "open" ? "Open" : "Closed"}, {event.item_count} {event.item_count === 1 ? "item" : "items"}</p>
-            {event.last_activity && <p className="small">Last activity {formatDate(event.last_activity.slice(0, 10))}</p>}
-            {event.next_due ? <p className="small due-text">Next due {formatDate(event.next_due)}</p> : <p className="small quiet">No due dates</p>}
-          </Link>
+          <div key={event.id} className="event-card-wrap">
+            <Link to={`/events/${event.id}`} className="event-card">
+              <h2>{event.title}</h2>
+              <p className="quiet small">{event.status === "open" ? "Open" : "Closed"}, {event.item_count} {event.item_count === 1 ? "item" : "items"}</p>
+              {event.last_activity && <p className="small">Last activity {formatDate(event.last_activity.slice(0, 10))}</p>}
+              {event.next_due ? <p className="small due-text">Next due {formatDate(event.next_due)}</p> : <p className="small quiet">No due dates</p>}
+            </Link>
+            {/* Outside the card's link, as a button can't sit inside a link. */}
+            {event.next_due_id && <WhyButton deadlineId={event.next_due_id} />}
+          </div>
         ))}
       </div>
     </>

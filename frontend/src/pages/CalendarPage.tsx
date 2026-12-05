@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useCalendar } from "../api/queries";
 import type { CalendarDay } from "../api/types";
 import { useProject } from "../app/ProjectContext";
+import { WhyButton } from "./sources/WhyButton";
 import { Failed, Loading } from "../app/Status";
 import { formatDate, monthGrid, parseIso, toIso } from "../data/dates";
 
@@ -93,7 +94,10 @@ export function CalendarPage() {
           {selectedDay.entries.length > 0 && (
             <ul>
               {selectedDay.entries.map((entry) => (
-                <li key={entry.id}><Link to={entryLink(entry)} className={entry.kind === "due" ? "due-text" : ""}>{entry.label}</Link></li>
+                <li key={entry.id}>
+                  <Link to={entryLink(entry)} className={entry.kind === "due" ? "due-text" : ""}>{entry.label}</Link>{" "}
+                  {entry.kind === "due" && <WhyButton deadlineId={entry.id} />}
+                </li>
               ))}
             </ul>
           )}

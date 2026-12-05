@@ -25,3 +25,4 @@ PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 # Tests never call a real AI service.
 AI_PROVIDER = "fake"
+AI_INLINE = True

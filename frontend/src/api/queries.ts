@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
-import type { Brief, CalendarMonth, ChatThreadDetail, ChatThreadSummary, ContractPartText, ContractSummary, EventDetail, Forwarding, Skill, EventSummary, Item, Member, Note, Project } from "./types";
+import type { DueDateSource, Brief, CalendarMonth, ChatThreadDetail, ChatThreadSummary, ContractPartText, ContractSummary, EventDetail, Forwarding, Skill, EventSummary, Item, Member, Note, Project } from "./types";
 
 export const projectPath = (projectId: string, suffix = "") => `/api/projects/${projectId}/${suffix}`;
 
@@ -34,6 +34,13 @@ export function useChatThread(projectId: string, threadId: string | null) {
     queryKey: [...scope(projectId), `chats/${threadId}/`],
     queryFn: () => api<ChatThreadDetail>(projectPath(projectId, `chats/${threadId}/`)),
     enabled: threadId !== null,
+  });
+}
+export function useDeadlineSource(projectId: string, deadlineId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [...scope(projectId), `deadlines/${deadlineId}/source/`],
+    queryFn: () => api<DueDateSource>(projectPath(projectId, `deadlines/${deadlineId}/source/`)),
+    enabled,
   });
 }
 export const useForwarding = (projectId: string) => useProjectQuery<Forwarding>(projectId, "forwarding/");

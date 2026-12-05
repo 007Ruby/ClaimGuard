@@ -27,6 +27,35 @@ export interface EventSummary {
   item_count: number;
   last_activity: string | null;
   next_due: string | null;
+  next_due_id?: string | null;
+}
+
+export interface SourceClause {
+  chunk_id: string | null;
+  label: string;
+  quote: string;
+}
+
+export interface SourceRecord {
+  item_id: string;
+  event_id: string;
+  title: string;
+  date: string;
+}
+
+/** Where a due date comes from: the clause, the record that started the clock, and who added it. */
+export interface DueDateSource {
+  id: string;
+  action: string;
+  due_date: string | null;
+  start_date: string;
+  period_days: number | null;
+  day_basis: "calendar" | "working";
+  origin: "ai" | "manual" | "suggested";
+  reason: string;
+  confirmed_by?: string;
+  clause: SourceClause | null;
+  start_record: SourceRecord | null;
 }
 
 export interface TimelineEntry {
@@ -41,6 +70,7 @@ export interface TimelineEntry {
 
 export interface EventDetail extends Omit<EventSummary, "item_count" | "last_activity" | "next_due"> {
   timeline: TimelineEntry[];
+  suggested_due_dates?: DueDateSource[];
 }
 
 export type InboxTab = "action" | "filed" | "not_relevant";

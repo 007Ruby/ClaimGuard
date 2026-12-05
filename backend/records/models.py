@@ -147,6 +147,12 @@ class Deadline(CompanyOwnedModel):
     status = models.CharField(max_length=15, choices=Status.choices, default=Status.OPEN)
     status_reason = models.TextField(blank=True)
     confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    # Where the period comes from. The label and quote are copies, so they survive a new contract version.
+    source_chunk = models.ForeignKey("contracts.ContractChunk", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    source_label = models.CharField(max_length=300, blank=True)
+    source_quote = models.TextField(blank=True)
+    # Set when the date came from an AI suggestion that a person confirmed.
+    suggestion = models.ForeignKey("AISuggestion", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     def save(self, *args, **kwargs):
         self.due_date = calculate_due_date(self.start_date, self.period_days, self.day_basis)
@@ -161,6 +167,7 @@ class AISuggestion(ProjectOwnedModel):
         TIME_BAR = "time_bar", "Possible time bar"
         NEXT_STEP = "next_step", "Next step"
         EVIDENCE_GAP = "evidence_gap", "Evidence gap"
+        DUE_DATE = "due_date", "Due date"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"

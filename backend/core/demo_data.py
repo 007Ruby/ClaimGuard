@@ -142,11 +142,30 @@ ACTIONS = [
     {"event": "facade", "days_ago": 18, "title": "Instruction acknowledged", "body": "EI-031 acknowledged, with all rights reserved on time and cost."},
 ]
 
+# Each due date names the record that starts it and the exact contract words that set its period.
+# "from_ai" ones are created as AI suggestions and then confirmed, to show both kinds of source.
+NOTICE_28 = "not later than 28 days after it became aware, or should have become aware, of the event or circumstance"
+DETAILED_42 = "submit a fully detailed claim within 42 days"
+PAYMENT_56 = "within 56 (fifty-six) days after the Engineer receives the Statement and supporting documents"
+PART_I = "Part I — General Conditions of Contract"
+
 DEADLINES = [
-    {"event": "access", "action": "Submit fully detailed claim", "start_days_ago": 158, "period_days": 42, "status": "done"},
-    {"event": "drawings", "action": "Submit fully detailed claim", "start_days_ago": 40, "period_days": 42, "status": "open"},
-    {"event": "facade", "action": "Give notice of claim (Sub-Clause 20.1)", "start_days_ago": 21, "period_days": 28, "status": "open"},
-    {"event": "ipc5", "action": "Payment of IPC 5 due (Sub-Clause 14.7)", "start_days_ago": 68, "period_days": 56, "status": "open"},
+    {"event": "access", "action": "Submit fully detailed claim", "start_days_ago": 158, "period_days": 42, "status": "done",
+     "start": "access-notice", "clause": (PART_I, "20.1"), "quote": DETAILED_42},
+    {"event": "drawings", "action": "Submit fully detailed claim", "start_days_ago": 40, "period_days": 42, "status": "open",
+     "start": "Notice sent under Sub-Clause 1.9", "clause": (PART_I, "20.1"), "quote": DETAILED_42},
+    {"event": "facade", "action": "Give notice of claim (Sub-Clause 20.1)", "start_days_ago": 21, "period_days": 28, "status": "open",
+     "start": "ei-031", "clause": (PART_I, "20.1"), "quote": NOTICE_28, "from_ai": True,
+     "reason": "EI-031 changes the facade, which may entitle BuildCo to time and money, so the notice period started."},
+    {"event": "ipc5", "action": "Payment of IPC 5 due (Sub-Clause 14.7)", "start_days_ago": 68, "period_days": 56, "status": "open",
+     "start": "statement-5-ack", "clause": (PART_I, "14.7"), "quote": PAYMENT_56},
+]
+
+# Waiting for a person to confirm, so the suggestion cards can be tried without an OpenAI key.
+SUGGESTED_DUE_DATES = [
+    {"event": "drawings", "action": "Give notice of claim (Sub-Clause 20.1)", "start": "slab-hold", "period_days": 28,
+     "clause": (PART_I, "20.1"), "quote": NOTICE_28,
+     "reason": "The slab pour was put on hold for the missing drawings, which is when BuildCo became aware of the delay."},
 ]
 
 NOTES = [

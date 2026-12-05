@@ -5,14 +5,18 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
+from core.ai import AINotConfigured, AIServiceError, get_provider
+from core.background import run_after_commit
 from projects.access import ProjectAPIView
+from records.due_dates import refresh_due_dates, suggest_due_dates
 from records import selectors, services
-from records.models import AISuggestion, Deadline, Event
+from records.models import AISuggestion, Deadline, Event, Item, ItemEventLink
 from records.triage import suggest_placement
 from records.serializers import (
     DeadlineCreateSerializer,
     DeadlineSerializer,
     DeadlineUpdateSerializer,
+    DueDateChangesSerializer,
     EventCreateSerializer,
     EventSerializer,
     EventSummarySerializer,
@@ -49,7 +53,11 @@ class EventDetailView(ProjectAPIView):
 
     def get(self, request, project_id, event_id):
         event = self.get_event(event_id)
-        return Response({**EventSerializer(event).data, "timeline": selectors.build_timeline(event)})
+        return Response({
+            **EventSerializer(event).data,
+            "timeline": selectors.build_timeline(event),
+            "suggested_due_dates": selectors.due_date_suggestions(event),
+        })
 
     def patch(self, request, project_id, event_id):
         serializer = EventSerializer(self.get_event(event_id), data=request.data, partial=True)
@@ -62,7 +70,10 @@ class EventActionView(EventDetailView):
     def post(self, request, project_id, event_id):
         serializer = ItemWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        services.record_action(request.user, self.get_event(event_id), **serializer.validated_data)
+        event = self.get_event(event_id)
+        services.record_action(request.user, event, **serializer.validated_data)
+        # An action such as a notice can start a contract period, so look for new due dates.
+        run_after_commit(refresh_due_dates, str(event.pk))
         return Response(status=201)
 
 
@@ -70,8 +81,60 @@ class EventDeadlineView(EventDetailView):
     def post(self, request, project_id, event_id):
         serializer = DeadlineCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        deadline = services.add_deadline(request.user, self.get_event(event_id), **serializer.validated_data)
+        event = self.get_event(event_id)
+        data = dict(serializer.validated_data)
+        if "source_item_id" in data:
+            item_id = data.pop("source_item_id")
+            if not ItemEventLink.objects.filter(event=event, item_id=item_id, unlinked_at__isnull=True).exists():
+                raise ValidationError({"source_item_id": "Choose a record filed under this event."})
+            data["source_item"] = Item.objects.get(pk=item_id)
+        deadline = services.add_deadline(request.user, event, **data)
         return Response(DeadlineSerializer(deadline).data, status=201)
+
+
+class EventDueDateCheckView(EventDetailView):
+    """Ask the AI for due dates now, rather than waiting for the next filed record."""
+
+    def post(self, request, project_id, event_id):
+        try:
+            created = suggest_due_dates(self.get_event(event_id), get_provider())
+        except AINotConfigured as error:
+            return Response({"detail": str(error)}, status=503)
+        except AIServiceError:
+            return Response({"detail": "The AI service didn't respond. Try again in a moment."}, status=502)
+        return Response({"found": len(created)})
+
+
+class DueDateSuggestionView(ProjectAPIView):
+    def get_suggestion(self, suggestion_id):
+        return get_object_or_404(
+            AISuggestion, pk=suggestion_id, project=self.project,
+            type=AISuggestion.Type.DUE_DATE, status=AISuggestion.Status.PENDING,
+        )
+
+
+class DueDateConfirmView(DueDateSuggestionView):
+    def post(self, request, project_id, suggestion_id):
+        serializer = DueDateChangesSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        deadline = services.confirm_due_date(request.user, self.get_suggestion(suggestion_id), **serializer.validated_data)
+        return Response(DeadlineSerializer(deadline).data, status=201)
+
+
+class DueDateDismissView(DueDateSuggestionView):
+    def post(self, request, project_id, suggestion_id):
+        reason = str(request.data.get("reason", ""))[:1000]
+        services.dismiss_due_date(request.user, self.get_suggestion(suggestion_id), reason)
+        return Response(status=204)
+
+
+class DeadlineSourceView(ProjectAPIView):
+    def get(self, request, project_id, deadline_id):
+        deadline = get_object_or_404(
+            Deadline.objects.select_related("event", "confirmed_by", "suggestion", "source_item"),
+            pk=deadline_id, event__project=self.project,
+        )
+        return Response(selectors.deadline_source(deadline))
 
 
 class DeadlineDetailView(ProjectAPIView):
@@ -121,7 +184,11 @@ class ItemLinkView(ItemActionView):
     def post(self, request, project_id, item_id):
         serializer = LinkSerializer(data=request.data, context={"project": self.project})
         serializer.is_valid(raise_exception=True)
-        return self.respond(services.link_item(request.user, self.get_item(item_id), serializer.validated_data["event_id"]))
+        event = serializer.validated_data["event_id"]
+        item = services.link_item(request.user, self.get_item(item_id), event)
+        # A newly filed record may start a contract period, so look for new due dates once it's saved.
+        run_after_commit(refresh_due_dates, str(event.pk))
+        return self.respond(item)
 
 
 class ItemUnlinkView(ItemActionView):
