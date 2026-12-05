@@ -66,6 +66,41 @@ export interface TimelineEntry {
   body: string;
   responds_to_id: string | null;
   status: "open" | "done" | "not_applicable" | null;
+  origin?: "ai" | "manual";
+}
+
+export type ReportKind = "due_date_not_applicable" | "due_date_dismissed" | "wrong_source" | "chat_answer";
+export type ReportStatus = "open" | "reviewing" | "fixed" | "wont_fix";
+
+export interface MyReport {
+  id: string;
+  kind: ReportKind;
+  kind_label: string;
+  comment: string;
+  escalated: boolean;
+  status: ReportStatus;
+  status_label: string;
+  created_at: string;
+}
+
+export interface StaffReport {
+  id: string;
+  kind: ReportKind;
+  kind_label: string;
+  comment: string;
+  status: ReportStatus;
+  status_label: string;
+  company: string;
+  project_name: string;
+  reporter: string;
+  created_at: string;
+}
+
+export interface StaffReportDetail extends StaffReport {
+  snapshot: Record<string, unknown>;
+  staff_note: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
 }
 
 export interface EventDetail extends Omit<EventSummary, "item_count" | "last_activity" | "next_due"> {
@@ -173,6 +208,7 @@ export interface ChatMessage {
   created_at: string;
   citations: Citation[];
   draft: DraftState | null;
+  rating?: number | null;
 }
 
 export interface ChatThreadSummary {

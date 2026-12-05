@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
-import type { DueDateSource, Brief, CalendarMonth, ChatThreadDetail, ChatThreadSummary, ContractPartText, ContractSummary, EventDetail, Forwarding, Skill, EventSummary, Item, Member, Note, Project } from "./types";
+import type { DueDateSource, MyReport, StaffReport, StaffReportDetail, Brief, CalendarMonth, ChatThreadDetail, ChatThreadSummary, ContractPartText, ContractSummary, EventDetail, Forwarding, Skill, EventSummary, Item, Member, Note, Project } from "./types";
 
 export const projectPath = (projectId: string, suffix = "") => `/api/projects/${projectId}/${suffix}`;
 
@@ -41,6 +41,16 @@ export function useDeadlineSource(projectId: string, deadlineId: string, enabled
     queryKey: [...scope(projectId), `deadlines/${deadlineId}/source/`],
     queryFn: () => api<DueDateSource>(projectPath(projectId, `deadlines/${deadlineId}/source/`)),
     enabled,
+  });
+}
+export const useMyReports = (projectId: string) => useProjectQuery<MyReport[]>(projectId, "reports/");
+export const useStaffReports = (status: string) =>
+  useQuery({ queryKey: ["review", status], queryFn: () => api<StaffReport[]>(`/api/review/reports/${status ? `?status=${status}` : ""}`) });
+export function useStaffReport(reportId: string | null) {
+  return useQuery({
+    queryKey: ["review", "report", reportId],
+    queryFn: () => api<StaffReportDetail>(`/api/review/reports/${reportId}/`),
+    enabled: reportId !== null,
   });
 }
 export const useForwarding = (projectId: string) => useProjectQuery<Forwarding>(projectId, "forwarding/");

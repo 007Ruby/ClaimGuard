@@ -241,3 +241,12 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .timeline-row { display: flex; align-items: center; gap: 8px; }
 .timeline-row .timeline-head { flex: 1; }
 .event-card-wrap { display: grid; gap: 6px; align-content: start; }
+
+/* Reporting AI mistakes. */
+.report-form { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); }
+.report-form p { margin: 0; }
+.escalate { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; }
+.escalate input { margin-top: 3px; }
+.escalate small { display: block; color: var(--ink-soft); font-size: 12px; }
+.feedback-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.feedback-row .linklike[aria-pressed="true"] { font-weight: 600; }
