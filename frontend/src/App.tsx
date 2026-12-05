@@ -3,6 +3,7 @@ import { AppShell } from "./app/AppShell";
 import { RequireAuth } from "./auth/RequireAuth";
 import { CalendarPage } from "./pages/CalendarPage";
 import { ChatbotPage } from "./pages/ChatbotPage";
+import { ContractPage } from "./pages/ContractPage";
 import { EventDetailPage } from "./pages/EventDetailPage";
 import { EventsPage } from "./pages/EventsPage";
 import { InboxPage } from "./pages/InboxPage";
@@ -24,6 +25,7 @@ export function App() {
           <Route path="events/:eventId" element={<EventDetailPage />} />
           <Route path="calendar" element={<CalendarPage />} />
           <Route path="chatbot" element={<ChatbotPage />} />
+          <Route path="contract" element={<ContractPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<p>This page doesn't exist. Use the menu to go back to your work.</p>} />
         </Route>

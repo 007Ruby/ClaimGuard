@@ -42,6 +42,10 @@ Chatbot
   closest event and the user confirms it or chooses another. Nothing is ever sent.
 - Chats are private to the person who wrote them.
 
+Contract
+- The contract's full text, part by part, with a contents list. Links from due dates and chatbot answers open
+  the exact clause and highlight the quoted words for a few seconds.
+
 Settings
 - Project details: the project's name and its employer, contractor and engineer.
 - Project members: managers add people by username, from any company.

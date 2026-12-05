@@ -8,6 +8,8 @@ const MARKER = /\[([CEIN]\d+)\]/g;
 const CITE = "cite:";
 
 function citationLink(citation: Citation): string | null {
+  // A contract citation opens its clause on the Contract page, highlighted.
+  if (citation.kind === "clause" && citation.chunk_id) return `/contract?chunk=${citation.chunk_id}`;
   if (citation.kind === "event" && citation.event_id) return `/events/${citation.event_id}`;
   if (citation.kind === "item" && citation.event_id) return `/events/${citation.event_id}?item=${citation.item_id}`;
   if (citation.kind === "item") return `/?item=${citation.item_id}`;

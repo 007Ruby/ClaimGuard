@@ -1,0 +1,74 @@
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useContractText } from "../api/queries";
+import type { ContractChunkText } from "../api/types";
+import { useProject } from "../app/ProjectContext";
+import { Failed, Loading } from "../app/Status";
+import { findQuote } from "../data/quote";
+
+const HIGHLIGHT_MS = 2000;
+
+/** PDFs break lines mid-sentence. Join those lines, but keep blank lines between paragraphs. */
+export const reflow = (text: string) => text.replace(/([^\n])\n(?!\n)/g, "$1 ");
+
+function ClauseText({ chunk, quote, flashing }: { chunk: ContractChunkText; quote: string | null; flashing: boolean }) {
+  const text = reflow(chunk.text);
+  const found = quote ? findQuote(text, quote) : null;
+  if (!found || !flashing) return <p className="prewrap">{text}</p>;
+  return (
+    <p className="prewrap">
+      {text.slice(0, found.start)}
+      <mark className="quote-flash">{text.slice(found.start, found.end)}</mark>
+      {text.slice(found.end)}
+    </p>
+  );
+}
+
+/** The contract's text. ?chunk=<id>&quote=<words> scrolls to a clause and highlights the quoted words. */
+export function ContractPage() {
+  const project = useProject();
+  const contract = useContractText(project.id);
+  const [params] = useSearchParams();
+  const target = params.get("chunk");
+  const quote = params.get("quote");
+  const [flashing, setFlashing] = useState(Boolean(target));
+  const loaded = contract.isSuccess;
+
+  useEffect(() => {
+    if (!loaded || !target) return;
+    setFlashing(true);
+    document.getElementById(`clause-${target}`)?.scrollIntoView?.({ block: "center" });
+    const timer = setTimeout(() => setFlashing(false), HIGHLIGHT_MS);
+    return () => clearTimeout(timer);
+  }, [loaded, target, quote]);
+
+  if (contract.isPending) return <Loading />;
+  if (contract.isError) return <Failed error={contract.error} />;
+  const parts = contract.data.parts;
+  if (parts.length === 0) return <p className="quiet">No contract has been added to this project yet.</p>;
+
+  return (
+    <div className="contract-page">
+      <nav className="contract-contents" aria-label="Contract contents">
+        <p className="chat-sidebar-label">Contents</p>
+        {parts.map((part) => (
+          <a key={part.id ?? part.name} href={`#part-${part.id}`}>{part.name}</a>
+        ))}
+      </nav>
+      <article className="contract-text">
+        <h1>Contract</h1>
+        {parts.map((part) => (
+          <section key={part.id ?? part.name} id={`part-${part.id}`} aria-label={part.name}>
+            <h2>{part.name}</h2>
+            {part.chunks.map((chunk) => (
+              <div key={chunk.id} id={`clause-${chunk.id}`} className={flashing && chunk.id === target ? "clause clause-flash" : "clause"}>
+                {chunk.heading && <h3>{chunk.heading}</h3>}
+                <ClauseText chunk={chunk} quote={chunk.id === target ? quote : null} flashing={flashing} />
+              </div>
+            ))}
+          </section>
+        ))}
+      </article>
+    </div>
+  );
+}

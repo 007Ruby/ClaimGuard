@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
-import type { Brief, CalendarMonth, ChatThreadDetail, ChatThreadSummary, ContractSummary, EventDetail, Forwarding, Skill, EventSummary, Item, Member, Note, Project } from "./types";
+import type { Brief, CalendarMonth, ChatThreadDetail, ChatThreadSummary, ContractPartText, ContractSummary, EventDetail, Forwarding, Skill, EventSummary, Item, Member, Note, Project } from "./types";
 
 export const projectPath = (projectId: string, suffix = "") => `/api/projects/${projectId}/${suffix}`;
 
@@ -26,6 +26,7 @@ export function useItem(projectId: string, itemId: string | null) {
 export const useBrief = (projectId: string) => useProjectQuery<Brief>(projectId, "brief/");
 export const useCalendar = (projectId: string, month: string) => useProjectQuery<CalendarMonth>(projectId, `calendar/?month=${month}`);
 export const useContract = (projectId: string) => useProjectQuery<ContractSummary>(projectId, "contract/");
+export const useContractText = (projectId: string) => useProjectQuery<{ parts: ContractPartText[] }>(projectId, "contract/text/");
 export const useSkills = (projectId: string) => useProjectQuery<Skill[]>(projectId, "chat/skills/");
 export const useChatThreads = (projectId: string) => useProjectQuery<ChatThreadSummary[]>(projectId, "chats/");
 export function useChatThread(projectId: string, threadId: string | null) {

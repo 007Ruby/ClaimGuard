@@ -40,3 +40,9 @@ test("other links open in a new tab, and unsafe links are removed", () => {
 test("only keys the server returned become citations", () => {
   expect(markCitations("See [C1] and [C9].", new Set(["C1"]))).toBe("See [\\[C1\\]](cite:C1) and [C9].");
 });
+
+test("a contract citation opens its clause on the Contract page", () => {
+  const clause: Citation = { ...CITATIONS[0]!, chunk_id: "k2" };
+  renderApp(<MessageText content="See [C1]." citations={[clause]} />);
+  expect(screen.getByRole("link", { name: "[C1]" })).toHaveAttribute("href", "/contract?chunk=k2");
+});

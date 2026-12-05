@@ -95,3 +95,16 @@ def test_asking_is_rate_limited(manager_api, project):
         reading = manager_api.get(url(project, "chats/")).status_code
     cache.clear()
     assert statuses == [201, 201, 429] and reading == 200
+
+
+def test_clause_citations_carry_their_clause(manager_api, project, user):
+    from pathlib import Path
+
+    from contracts.services import ingest_contract
+
+    fixture = Path(__file__).resolve().parent.parent / "contracts" / "fixtures" / "sama_buildco_contract.pdf"
+    ingest_contract(user, project, fixture.read_bytes(), "Contract")
+    with patch.object(FakeProvider, "complete", return_value="See [C1]."):
+        body = ask(manager_api, project, message="What does 20.1 say about notice?").json()
+    citation = body["message"]["citations"][0]
+    assert citation["kind"] == "clause" and citation["chunk_id"]

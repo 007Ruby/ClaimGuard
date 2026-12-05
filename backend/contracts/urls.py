@@ -5,4 +5,5 @@ from contracts import api
 urlpatterns = [
     path("contract/", api.ContractView.as_view()),
     path("contract/order/", api.PartOrderView.as_view()),
+    path("contract/text/", api.ContractTextView.as_view()),
 ]
