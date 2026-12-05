@@ -41,3 +41,7 @@ def test_every_skill_is_complete():
 
 def test_unknown_or_empty_skill_is_none():
     assert get_skill("") is None and get_skill("other") is None
+
+
+def test_answers_are_formatted_in_markdown():
+    assert "Format with Markdown" in build_instructions()
