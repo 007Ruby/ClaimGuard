@@ -60,3 +60,19 @@ def test_refuses_to_run_without_debug():
     with override_settings(DEBUG=False), pytest.raises(CommandError, match="DJANGO_DEBUG"):
         call_command("seed_demo")
     assert not User.objects.exists()
+
+
+def test_every_demo_due_date_has_a_real_source(seeded):
+    from records.quotes import quote_in
+
+    for deadline in Deadline.objects.all():
+        assert deadline.source_item and deadline.source_chunk
+        assert quote_in(deadline.source_chunk.text, deadline.source_quote)
+    assert Deadline.objects.filter(suggestion__isnull=False).count() == 1
+
+
+def test_the_demo_has_a_due_date_waiting_for_confirmation(seeded):
+    from records.models import AISuggestion
+
+    waiting = AISuggestion.objects.get(type="due_date", status="pending")
+    assert waiting.event.title == "Late basement MEP drawings" and waiting.item.title == "Basement slab pour on hold"
