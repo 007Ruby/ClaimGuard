@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { projectPath, useEvent, useProjectMutation } from "../api/queries";
-import type { TimelineEntry } from "../api/types";
+import type { DueDateSource, TimelineEntry } from "../api/types";
 import { useProject } from "../app/ProjectContext";
 import { Failed, Loading } from "../app/Status";
 import { formatDate, toIso } from "../data/dates";
 import { sendJson } from "../lib/api";
+import { SourceDetails } from "./sources/SourceDetails";
+import { WhyButton } from "./sources/WhyButton";
 
 const HIGHLIGHT_MS = 2000;
 
@@ -32,14 +34,16 @@ function AddActionForm({ eventId }: { eventId: string }) {
   );
 }
 
-function AddDeadlineForm({ eventId }: { eventId: string }) {
+function AddDeadlineForm({ eventId, records }: { eventId: string; records: TimelineEntry[] }) {
   const project = useProject();
   const [action, setAction] = useState("");
   const [startDate, setStartDate] = useState(toIso(new Date()));
   const [period, setPeriod] = useState("");
+  const [recordId, setRecordId] = useState("");
   const add = useProjectMutation(project.id, () =>
     sendJson(projectPath(project.id, `events/${eventId}/deadlines/`), "POST", {
       action: action.trim(), start_date: startDate, period_days: Number(period),
+      ...(recordId ? { source_item_id: recordId } : {}),
     }),
   );
   return (
@@ -51,16 +55,88 @@ function AddDeadlineForm({ eventId }: { eventId: string }) {
           onSuccess: () => {
             setAction("");
             setPeriod("");
+            setRecordId("");
           },
         });
       }}
     >
       <label className="field">Due action<input value={action} onChange={(event) => setAction(event.target.value)} /></label>
+      <label className="field">
+        Started by record (optional)
+        <select
+          value={recordId}
+          onChange={(event) => {
+            setRecordId(event.target.value);
+            const record = records.find((entry) => entry.id === event.target.value);
+            if (record) setStartDate(record.date);  // The clock usually runs from that record's date.
+          }}
+        >
+          <option value="">None</option>
+          {records.map((entry) => <option key={entry.id} value={entry.id}>{entry.title}</option>)}
+        </select>
+      </label>
       <label className="field">Counted from<input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
       <label className="field">Calendar days<input type="number" min="0" value={period} onChange={(event) => setPeriod(event.target.value)} /></label>
       <button type="submit" className="btn" disabled={!action.trim() || !startDate || period === ""}>Add due date</button>
       {add.isError && <Failed error={add.error} />}
     </form>
+  );
+}
+
+function SuggestedDueDate({ suggestion }: { suggestion: DueDateSource }) {
+  const project = useProject();
+  const [dismissing, setDismissing] = useState(false);
+  const [reason, setReason] = useState("");
+  const path = (action: string) => projectPath(project.id, `due-date-suggestions/${suggestion.id}/${action}/`);
+  const confirm = useProjectMutation(project.id, () => sendJson(path("confirm"), "POST", {}));
+  const dismiss = useProjectMutation(project.id, () => sendJson(path("dismiss"), "POST", { reason: reason.trim() }));
+  return (
+    <article className="suggested-due" aria-label={`Suggested: ${suggestion.action}`}>
+      <h3>Suggested: {suggestion.action}{suggestion.due_date && `, due ${formatDate(suggestion.due_date)}`}</h3>
+      <SourceDetails source={suggestion} />
+      <div className="row">
+        <button type="button" className="btn btn-primary" disabled={confirm.isPending} onClick={() => confirm.mutate(undefined)}>
+          Confirm due date
+        </button>
+        {!dismissing && <button type="button" className="btn" onClick={() => setDismissing(true)}>Dismiss</button>}
+      </div>
+      {dismissing && (
+        <form
+          className="stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            dismiss.mutate(undefined);
+          }}
+        >
+          <label className="field">Why doesn't it apply? (optional)<input value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+          <div className="row">
+            <button type="submit" className="btn">Dismiss suggestion</button>
+            <button type="button" className="btn" onClick={() => setDismissing(false)}>Cancel</button>
+          </div>
+        </form>
+      )}
+      {(confirm.isError || dismiss.isError) && <Failed error={(confirm.error ?? dismiss.error) as Error} />}
+    </article>
+  );
+}
+
+function DueDateCheck({ eventId }: { eventId: string }) {
+  const project = useProject();
+  const check = useProjectMutation(project.id, () =>
+    sendJson<{ found: number }>(projectPath(project.id, `events/${eventId}/suggest-due-dates/`), "POST"),
+  );
+  return (
+    <span className="row small">
+      <button type="button" className="btn" disabled={check.isPending} onClick={() => check.mutate(undefined)}>
+        {check.isPending ? "Checking the contract…" : "Check for due dates"}
+      </button>
+      {check.data && (
+        <span role="status">
+          {check.data.found === 0 ? "No new due dates found." : `Found ${check.data.found} new suggested due date${check.data.found === 1 ? "" : "s"}.`}
+        </span>
+      )}
+      {check.isError && <Failed error={check.error} />}
+    </span>
   );
 }
 
@@ -96,6 +172,13 @@ export function EventDetailPage() {
   const query = useEvent(project.id, eventId);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(target ? [target] : []));
   const [highlighted, setHighlighted] = useState(target);
+
+  // A link to another record on this same page, such as from a Why? popup, highlights it too.
+  useEffect(() => {
+    if (!target) return;
+    setExpanded((current) => new Set(current).add(target));
+    setHighlighted(target);
+  }, [target]);
   const setStatus = useProjectMutation(project.id, (status: "open" | "closed") =>
     sendJson(projectPath(project.id, `events/${eventId}/`), "PATCH", { status }),
   );
@@ -144,9 +227,16 @@ export function EventDetailPage() {
         <button type="button" className="btn" onClick={() => setStatus.mutate(event.status === "open" ? "closed" : "open")}>
           {event.status === "open" ? "Close event" : "Reopen event"}
         </button>
+        <DueDateCheck eventId={event.id} />
       </p>
+      {(event.suggested_due_dates ?? []).length > 0 && (
+        <section className="stack" aria-label="Suggested due dates">
+          <h2>Suggested due dates</h2>
+          {event.suggested_due_dates!.map((suggestion) => <SuggestedDueDate key={suggestion.id} suggestion={suggestion} />)}
+        </section>
+      )}
       <AddActionForm eventId={event.id} />
-      <AddDeadlineForm eventId={event.id} />
+      <AddDeadlineForm eventId={event.id} records={event.timeline.filter((entry) => entry.kind !== "deadline")} />
       {event.timeline.length === 0 && <p className="quiet">Nothing is linked yet. Link a record from the Inbox, or record an action above.</p>}
       <ol className="timeline">
         {event.timeline.map((entry) => {
@@ -155,10 +245,13 @@ export function EventDetailPage() {
           const isDue = entry.kind === "deadline";
           return (
             <li key={entry.id} id={`item-${entry.id}`} className={highlighted === entry.id ? "timeline-item highlighted" : "timeline-item"}>
-              <button type="button" className="timeline-head" aria-expanded={isOpen} onClick={() => toggle(entry.id)}>
-                <span className={isDue && entry.status === "open" ? "timeline-date due-text" : "timeline-date"}>{formatDate(entry.date)}</span>
-                <span>{isDue ? `Due: ${entry.title}` : entry.title}</span>
-              </button>
+              <div className="timeline-row">
+                <button type="button" className="timeline-head" aria-expanded={isOpen} onClick={() => toggle(entry.id)}>
+                  <span className={isDue && entry.status === "open" ? "timeline-date due-text" : "timeline-date"}>{formatDate(entry.date)}</span>
+                  <span>{isDue ? `Due: ${entry.title}` : entry.title}</span>
+                </button>
+                {isDue && entry.status === "open" && <WhyButton deadlineId={entry.id} />}
+              </div>
               {isOpen && (
                 <div className="timeline-body">
                   {original && (
