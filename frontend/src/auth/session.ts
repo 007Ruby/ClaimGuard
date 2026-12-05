@@ -8,6 +8,7 @@ export interface CurrentUser {
   display_name: string;
   role: "admin" | "member";
   company_name: string;
+  is_staff?: boolean;
 }
 
 async function fetchSession(): Promise<CurrentUser | null> {

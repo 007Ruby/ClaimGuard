@@ -4,11 +4,14 @@ from pathlib import Path
 from assistant.app_guide import APP_GUIDE
 from assistant.prompts import build_instructions
 
+STAFF_ONLY = {"Review"}
 SHELL = Path(__file__).resolve().parents[2] / "frontend" / "src" / "app" / "AppShell.tsx"
 
 
 def test_every_menu_page_is_described():
     labels = re.findall(r"<NavLink[^>]*>(?:<\w+ />)?\s*([A-Z]\w+)</NavLink>", SHELL.read_text())
+    # Staff pages aren't for customers, so the chatbot doesn't describe them.
+    labels = [label for label in labels if label not in STAFF_ONLY]
     assert len(labels) == 6
     for label in labels:
         assert f"\n{label}\n" in APP_GUIDE, f"{label} isn't described in the app guide"
@@ -22,3 +25,8 @@ def test_guide_covers_the_confirm_steps_and_limits():
 def test_instructions_include_the_guide_and_say_when_to_use_it():
     text = build_instructions()
     assert "THREADLINE APP GUIDE" in text and "answer from the APP GUIDE" in text
+
+
+def test_guide_explains_due_date_sources_and_reports():
+    for phrase in ["Why?", "Check for due dates", "This source is wrong", "Escalate"]:
+        assert phrase in APP_GUIDE

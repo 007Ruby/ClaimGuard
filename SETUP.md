@@ -164,3 +164,20 @@ When an email arrives, Threadline suggests where it belongs:
 - Emails the AI judges not relevant go straight to **Not relevant**, with the reason. **Move back to Action required** returns one and suggests an event for it.
 
 If the AI can't be reached, Threadline suggests the closest event by wording, and never files an email as not relevant. Every decision you make is recorded against its suggestion, so the AI's accuracy can be measured later.
+
+## Due date sources and AI reports
+
+When a record is filed under an event, the AI may suggest due dates on that event's page. Each suggestion names the record that starts the clock and quotes the contract words that set the period. Threadline only shows a suggestion when the quote is really in the clause and states the number of days, and it calculates the date itself. Confirm or dismiss each one. Every red due date has a **Why?** button that explains where it came from, with links that open the clause on the **Contract** page and the record on its event, highlighted for two seconds.
+
+To report the AI getting something wrong, use **This source is wrong** in a Why? popup, the comments when an AI due date doesn't apply or a suggestion is dismissed, or **Not helpful** under a chat answer. Each report is kept for the person who made it, under **Settings → Your AI reports**. Ticking **Escalate** also shares it with the Threadline team.
+
+### The Review page, for the Threadline team
+
+Make your own account staff, then sign out and back in:
+
+```bash
+cd backend
+.venv/bin/python manage.py make_staff <your-username>
+```
+
+A **Review** link appears in the menu. It lists escalated reports from every company, with what the AI did, what it relied on and the person's comment. Set a status and a team note on each. Every report a staff member opens is recorded in that company's history. `make_staff <username> --remove` takes access away.

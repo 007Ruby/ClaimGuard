@@ -31,6 +31,7 @@ def test_me_returns_the_current_user_and_csrf_cookie(user):
         "display_name": "Ruby",
         "role": "admin",
         "company_name": "Gulf Contracting",
+        "is_staff": False,
     }
     assert "csrftoken" in response.cookies
 

@@ -118,3 +118,5 @@ OPENAI_EMBEDDING_MODEL = os.environ.get("OPENAI_EMBEDDING_MODEL", "text-embeddin
 
 # "hybrid" searches for relevant clauses. "full" sends the whole contract. See contracts/search.py.
 CONTRACT_CONTEXT_MODE = os.environ.get("CONTRACT_CONTEXT_MODE", "hybrid")
+
+INSTALLED_APPS += ["reports"]

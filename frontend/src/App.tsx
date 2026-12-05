@@ -8,6 +8,7 @@ import { EventDetailPage } from "./pages/EventDetailPage";
 import { EventsPage } from "./pages/EventsPage";
 import { InboxPage } from "./pages/InboxPage";
 import { NewEventPage } from "./pages/NewEventPage";
+import { ReviewPage } from "./pages/ReviewPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SignInPage } from "./pages/SignInPage";
 import { SignUpPage } from "./pages/SignUpPage";
@@ -27,6 +28,7 @@ export function App() {
           <Route path="chatbot" element={<ChatbotPage />} />
           <Route path="contract" element={<ContractPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="review" element={<ReviewPage />} />
           <Route path="*" element={<p>This page doesn't exist. Use the menu to go back to your work.</p>} />
         </Route>
       </Route>

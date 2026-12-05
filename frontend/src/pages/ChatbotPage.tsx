@@ -7,6 +7,7 @@ import { Failed } from "../app/Status";
 import { sendJson } from "../lib/api";
 import { DraftNotice } from "./chat/DraftNotice";
 import { MessageText } from "./chat/MessageText";
+import { ReportForm } from "./reports/ReportForm";
 
 const STARTERS = [
   "What notice period applies to a contractor's claim?",
@@ -47,6 +48,27 @@ function useOpenThread(projectId: string) {
   return [threadId, setThreadId] as const;
 }
 
+/** Helpful marks an answer. Not helpful opens a report, so the reason can reach the team if wanted. */
+function AnswerFeedback({ message }: { message: ChatMessage }) {
+  const project = useProject();
+  const [reporting, setReporting] = useState(false);
+  const rate = useProjectMutation(project.id, (rating: number | null) =>
+    sendJson(projectPath(project.id, `chats/messages/${message.id}/rating/`), "POST", { rating }),
+  );
+  if (message.rating === -1) return <p className="quiet small">Reported as not helpful.</p>;
+  return (
+    <div className="stack">
+      <div className="feedback-row small">
+        <button type="button" className="linklike" aria-pressed={message.rating === 1} onClick={() => rate.mutate(message.rating === 1 ? null : 1)}>
+          👍 Helpful
+        </button>
+        <button type="button" className="linklike" aria-expanded={reporting} onClick={() => setReporting(!reporting)}>👎 Not helpful</button>
+      </div>
+      {reporting && <ReportForm kind="chat_answer" targetId={message.id} prompt="What was wrong with this answer?" />}
+    </div>
+  );
+}
+
 function Message({ message, events }: { message: ChatMessage; events: ReturnType<typeof useEvents>["data"] }) {
   if (message.role === "user") {
     return <div className="msg msg-user"><p className="prewrap">{message.content}</p></div>;
@@ -55,6 +77,7 @@ function Message({ message, events }: { message: ChatMessage; events: ReturnType
     <div className="msg msg-bot">
       <MessageText content={message.content} citations={message.citations} />
       {message.draft && <DraftNotice key={`${message.draft.item_id}-${message.draft.confirmed}`} draft={message.draft} events={events ?? []} />}
+      <AnswerFeedback message={message} />
     </div>
   );
 }
