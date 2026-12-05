@@ -54,6 +54,8 @@ class User(AbstractBaseUser):
     display_name = models.CharField(max_length=200, blank=True)
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.MEMBER)
     is_active = models.BooleanField(default=True)
+    # Threadline's own team. Staff can read escalated AI reports from every company. Set with make_staff.
+    is_staff = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = UserManager()

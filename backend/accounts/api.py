@@ -18,7 +18,7 @@ class CurrentUserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "username", "email", "display_name", "role", "company_name"]
+        fields = ["id", "username", "email", "display_name", "role", "company_name", "is_staff"]
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
