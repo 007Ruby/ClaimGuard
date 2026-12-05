@@ -4,6 +4,7 @@ import type { Note, Project } from "../api/types";
 import { useProject } from "../app/ProjectContext";
 import { Failed } from "../app/Status";
 import { sendJson } from "../lib/api";
+import { AiFeedback } from "./AiFeedback";
 import { ContractPriority } from "./ContractPriority";
 import { EmailForwarding } from "./EmailForwarding";
 
@@ -133,6 +134,7 @@ export function SettingsPage() {
         <NoteGroup type="contract_statement" label="Contract statements, shared with this project" notes={notes.filter((note) => note.note_type === "contract_statement")} projectId={project.id} />
         <p className="quiet small">The chatbot reads your preferences and everyone's contract statements with every question.</p>
       </section>
+      <AiFeedback projectId={project.id} />
       <section className="panel" aria-label="Not available yet">
         <h2>Coming later</h2>
         <div className="row">

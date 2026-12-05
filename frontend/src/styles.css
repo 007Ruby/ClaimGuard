@@ -250,3 +250,5 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .escalate small { display: block; color: var(--ink-soft); font-size: 12px; }
 .feedback-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .feedback-row .linklike[aria-pressed="true"] { font-weight: 600; }
+.report-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.report-table th, .report-table td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
