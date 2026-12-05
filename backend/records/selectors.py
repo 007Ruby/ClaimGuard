@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 from django.db.models import Count, F, Max, Min, OuterRef, Prefetch, Q, Subquery
 
+from records.dates import calculate_due_date
 from records.models import AISuggestion, Deadline, Event, Item, ItemEventLink
 
 ACTIVE_LINK = Q(item_links__unlinked_at__isnull=True)
@@ -10,11 +11,62 @@ OPEN_DEADLINE = Q(deadlines__status=Deadline.Status.OPEN)
 
 
 def events_with_summary(project):
+    next_open = Deadline.objects.filter(event=OuterRef("pk"), status=Deadline.Status.OPEN, due_date__isnull=False)
     return Event.objects.filter(project=project).annotate(
         item_count=Count("item_links", filter=ACTIVE_LINK, distinct=True),
         last_activity=Max("item_links__item__occurred_at", filter=ACTIVE_LINK),
         next_due=Min("deadlines__due_date", filter=OPEN_DEADLINE),
+        # The due date behind next_due, so its source can be shown.
+        next_due_id=Subquery(next_open.order_by("due_date").values("id")[:1]),
     )
+
+
+def _record(item, fallback_event_id):
+    """A record a source points to, with the event it's filed under, for linking straight to it."""
+    if item is None:
+        return None
+    link = item.event_links.filter(unlinked_at__isnull=True).first()
+    return {
+        "item_id": str(item.pk), "event_id": str(link.event_id if link else fallback_event_id),
+        "title": item.title, "date": item.occurred_at.date(),
+    }
+
+
+def due_date_suggestions(event):
+    """Due dates the AI suggested for an event, waiting for a person to confirm or dismiss."""
+    suggestions = AISuggestion.objects.filter(
+        event=event, type=AISuggestion.Type.DUE_DATE, status=AISuggestion.Status.PENDING
+    ).select_related("item").order_by("created_at")
+    result = []
+    for suggestion in suggestions:
+        payload = suggestion.payload
+        start = date.fromisoformat(payload["start_date"])
+        result.append({
+            "id": str(suggestion.pk), "action": payload["action"], "start_date": start,
+            "period_days": payload["period_days"], "day_basis": payload["day_basis"],
+            "due_date": calculate_due_date(start, payload["period_days"], payload["day_basis"]),
+            "reason": suggestion.reason, "origin": "suggested",
+            "clause": {"chunk_id": payload.get("chunk_id"), "label": payload.get("clause_label", ""), "quote": payload.get("quote", "")},
+            "start_record": _record(suggestion.item, event.pk),
+        })
+    return result
+
+
+def deadline_source(deadline):
+    """Everything behind one due date: the clause, the record that started it, and who confirmed it."""
+    suggestion = deadline.suggestion
+    clause = None
+    if deadline.source_label or deadline.source_quote:
+        clause = {"chunk_id": str(deadline.source_chunk_id) if deadline.source_chunk_id else None,
+                  "label": deadline.source_label, "quote": deadline.source_quote}
+    return {
+        "id": str(deadline.pk), "action": deadline.action, "due_date": deadline.due_date, "start_date": deadline.start_date,
+        "period_days": deadline.period_days, "day_basis": deadline.day_basis, "status": deadline.status,
+        "origin": "ai" if suggestion else "manual", "reason": suggestion.reason if suggestion else "",
+        "confirmed_by": deadline.confirmed_by.display_name or deadline.confirmed_by.username,
+        "clause": clause, "start_record": _record(deadline.source_item, deadline.event_id),
+        "event": {"id": str(deadline.event_id), "title": deadline.event.title},
+    }
 
 
 PLACEMENT_TYPES = ["existing_event", "new_event", "not_relevant"]
