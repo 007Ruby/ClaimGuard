@@ -31,3 +31,8 @@ def test_setup_guide_explains_how_emails_are_sorted():
 def test_setup_guide_says_skills_and_events_are_optional():
     guide = (ROOT / "SETUP.md").read_text()
     assert "attaching an event is optional" in guide and "how Threadline itself works" in guide
+
+
+def test_setup_guide_explains_sources_reports_and_review():
+    guide = (ROOT / "SETUP.md").read_text()
+    assert "make_staff <your-username>" in guide and "Escalate" in guide and "Why?" in guide

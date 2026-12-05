@@ -25,3 +25,8 @@ def test_guide_covers_the_confirm_steps_and_limits():
 def test_instructions_include_the_guide_and_say_when_to_use_it():
     text = build_instructions()
     assert "THREADLINE APP GUIDE" in text and "answer from the APP GUIDE" in text
+
+
+def test_guide_explains_due_date_sources_and_reports():
+    for phrase in ["Why?", "Check for due dates", "This source is wrong", "Escalate"]:
+        assert phrase in APP_GUIDE
