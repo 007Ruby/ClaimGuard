@@ -9,7 +9,7 @@ SHELL = Path(__file__).resolve().parents[2] / "frontend" / "src" / "app" / "AppS
 
 def test_every_menu_page_is_described():
     labels = re.findall(r"<NavLink[^>]*>(?:<\w+ />)?\s*([A-Z]\w+)</NavLink>", SHELL.read_text())
-    assert len(labels) == 5
+    assert len(labels) == 6
     for label in labels:
         assert f"\n{label}\n" in APP_GUIDE, f"{label} isn't described in the app guide"
 

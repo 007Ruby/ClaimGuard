@@ -79,6 +79,7 @@ export function AppShell() {
           <NavLink to="/events">Events</NavLink>
           <NavLink to="/calendar">Calendar</NavLink>
           <NavLink to="/chatbot">Chatbot</NavLink>
+          <NavLink to="/contract">Contract</NavLink>
           <NavLink to="/settings">Settings</NavLink>
         </nav>
         <div className="account">

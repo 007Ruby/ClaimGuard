@@ -104,8 +104,23 @@ export interface ContractSummary {
   can_manage: boolean;
 }
 
+export interface ContractChunkText {
+  id: string;
+  heading: string;
+  clause_refs: string[];
+  text: string;
+}
+
+export interface ContractPartText {
+  id: string | null;
+  name: string;
+  precedence_rank: number | null;
+  chunks: ContractChunkText[];
+}
+
 export interface Citation {
   key: string;
+  chunk_id?: string | null;
   kind: "clause" | "event" | "item" | "note" | "other";
   label: string;
   excerpt: string;
