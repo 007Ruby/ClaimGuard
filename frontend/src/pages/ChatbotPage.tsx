@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { projectPath, useChatThread, useChatThreads, useEvents, useProjectMutation, useSkills } from "../api/queries";
 import type { AskResponse, ChatMessage } from "../api/types";
 import { useProject } from "../app/ProjectContext";
@@ -13,6 +14,38 @@ const STARTERS = [
   "Which inbox emails still need an event?",
   "How do I turn on email forwarding?",
 ];
+
+// The last open chat is remembered per project, so leaving the page and coming back reopens it.
+const storageKey = (projectId: string) => `chat-thread-${projectId}`;
+
+function readStored(projectId: string) {
+  try {
+    return localStorage.getItem(storageKey(projectId));
+  } catch {
+    return null;  // Blocked storage only means the chat isn't remembered.
+  }
+}
+
+function writeStored(projectId: string, threadId: string | null) {
+  try {
+    if (threadId) localStorage.setItem(storageKey(projectId), threadId);
+    else localStorage.removeItem(storageKey(projectId));
+  } catch {
+    // The chat just won't be remembered.
+  }
+}
+
+/** The open chat lives in the page address (?thread=), so it survives navigation and can be bookmarked. */
+function useOpenThread(projectId: string) {
+  const [params, setParams] = useSearchParams();
+  const fromUrl = params.get("thread");
+  const threadId = fromUrl ?? readStored(projectId);
+  const setThreadId = (id: string | null) => {
+    writeStored(projectId, id);
+    setParams(id ? { thread: id } : {}, { replace: !fromUrl });
+  };
+  return [threadId, setThreadId] as const;
+}
 
 function Message({ message, events }: { message: ChatMessage; events: ReturnType<typeof useEvents>["data"] }) {
   if (message.role === "user") {
@@ -31,7 +64,7 @@ export function ChatbotPage() {
   const threads = useChatThreads(project.id);
   const skills = useSkills(project.id).data ?? [];
   const events = useEvents(project.id).data ?? [];
-  const [threadId, setThreadId] = useState<string | null>(null);
+  const [threadId, setThreadId] = useOpenThread(project.id);
   const thread = useChatThread(project.id, threadId);
   const [text, setText] = useState("");
   const [skillKey, setSkillKey] = useState("");
@@ -48,6 +81,12 @@ export function ChatbotPage() {
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: "end" });
   }, [messages.length, pendingQuestion]);
+
+  // A remembered chat that no longer opens, such as a deleted one, falls back to a new chat.
+  const missing = thread.isError;
+  useEffect(() => {
+    if (missing) setThreadId(null);
+  }, [missing]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   const send = () => {
     const question = text.trim();
