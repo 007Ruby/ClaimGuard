@@ -6,6 +6,7 @@ import { useProject } from "../app/ProjectContext";
 import { Failed, Loading } from "../app/Status";
 import { formatDate, toIso } from "../data/dates";
 import { sendJson } from "../lib/api";
+import { EscalateTick, sendReport } from "./reports/ReportForm";
 import { SourceDetails } from "./sources/SourceDetails";
 import { WhyButton } from "./sources/WhyButton";
 
@@ -87,9 +88,14 @@ function SuggestedDueDate({ suggestion }: { suggestion: DueDateSource }) {
   const project = useProject();
   const [dismissing, setDismissing] = useState(false);
   const [reason, setReason] = useState("");
+  const [escalate, setEscalate] = useState(false);
   const path = (action: string) => projectPath(project.id, `due-date-suggestions/${suggestion.id}/${action}/`);
   const confirm = useProjectMutation(project.id, () => sendJson(path("confirm"), "POST", {}));
-  const dismiss = useProjectMutation(project.id, () => sendJson(path("dismiss"), "POST", { reason: reason.trim() }));
+  // Dismissing is also a report on the AI: kept for the person, and escalated only when ticked.
+  const dismiss = useProjectMutation(project.id, async () => {
+    await sendJson(path("dismiss"), "POST", { reason: reason.trim() });
+    await sendReport(project.id, "due_date_dismissed", suggestion.id, { comment: reason.trim(), escalate });
+  });
   return (
     <article className="suggested-due" aria-label={`Suggested: ${suggestion.action}`}>
       <h3>Suggested: {suggestion.action}{suggestion.due_date && `, due ${formatDate(suggestion.due_date)}`}</h3>
@@ -109,6 +115,7 @@ function SuggestedDueDate({ suggestion }: { suggestion: DueDateSource }) {
           }}
         >
           <label className="field">Why doesn't it apply? (optional)<input value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+          <EscalateTick checked={escalate} onChange={setEscalate} />
           <div className="row">
             <button type="submit" className="btn">Dismiss suggestion</button>
             <button type="button" className="btn" onClick={() => setDismissing(false)}>Cancel</button>
@@ -143,14 +150,27 @@ function DueDateCheck({ eventId }: { eventId: string }) {
 function DeadlineActions({ entry }: { entry: TimelineEntry }) {
   const project = useProject();
   const [reason, setReason] = useState("");
-  const update = useProjectMutation(project.id, (changes: { status: string; status_reason?: string }) =>
-    sendJson(projectPath(project.id, `deadlines/${entry.id}/`), "PATCH", changes),
-  );
+  const [comment, setComment] = useState("");
+  const [escalate, setEscalate] = useState(false);
+  const fromAi = entry.origin === "ai";
+  const update = useProjectMutation(project.id, async (changes: { status: string; status_reason?: string }) => {
+    await sendJson(projectPath(project.id, `deadlines/${entry.id}/`), "PATCH", changes);
+    // An AI due date that doesn't apply is a mistake worth recording, so it's also reported.
+    if (fromAi && changes.status === "not_applicable") {
+      await sendReport(project.id, "due_date_not_applicable", entry.id, { comment: comment.trim(), escalate });
+    }
+  });
   if (entry.status !== "open") return <p className="small quiet">{entry.status === "done" ? "Done" : "Not applicable"}</p>;
   return (
     <div className="row">
       <button type="button" className="btn" onClick={() => update.mutate({ status: "done" })}>Mark done</button>
       <label className="field">Reason it doesn't apply<input value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+      {fromAi && (
+        <>
+          <label className="field">Anything else for the team? (optional)<input value={comment} onChange={(event) => setComment(event.target.value)} /></label>
+          <EscalateTick checked={escalate} onChange={setEscalate} />
+        </>
+      )}
       <button
         type="button"
         className="btn"
