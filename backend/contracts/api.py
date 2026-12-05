@@ -5,6 +5,7 @@ from rest_framework.response import Response
 
 from audit.services import record_audit
 from contracts.models import ContractDocumentVersion, ContractPart
+from contracts.search import current_chunks
 from projects.access import ProjectAPIView, can_manage
 
 
@@ -32,6 +33,27 @@ class ContractView(ProjectAPIView):
                 "can_manage": can_manage(request.user, self.project),
             }
         )
+
+
+class ContractTextView(ProjectAPIView):
+    """The current contract's text, part by part in document order, for reading and linking to clauses."""
+
+    def get(self, request, project_id):
+        parts = {}
+        chunks = current_chunks(self.project).order_by("part__position", "position")
+        for chunk in chunks:
+            part = chunk.part
+            key = part.pk if part else None
+            entry = parts.setdefault(key, {
+                "id": str(part.pk) if part else None,
+                "name": part.name if part else "Contract",
+                "precedence_rank": part.precedence_rank if part else None,
+                "chunks": [],
+            })
+            entry["chunks"].append(
+                {"id": str(chunk.pk), "heading": chunk.heading, "clause_refs": chunk.clause_refs, "text": chunk.text}
+            )
+        return Response({"parts": list(parts.values())})
 
 
 class PartOrderView(ProjectAPIView):
