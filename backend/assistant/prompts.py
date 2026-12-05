@@ -12,6 +12,8 @@ RULES = """HOW TO ANSWER
 - If the context doesn't answer the question, say so plainly and say what document or fact is missing.
   Never fill a gap from general knowledge of standard forms. This contract may amend them.
 - Put the answer first, in one or two sentences, then the detail.
+- Format with Markdown: short paragraphs, bullet or numbered lists for steps and options, and a table only when
+  comparing several items on the same points. Use bold sparingly, for dates, periods and the key finding.
 - Mark anything the user must check or fill in as [TO CONFIRM: what to check].
 - For questions about Threadline itself, answer from the APP GUIDE. Don't cite it.
 - Due dates in the app are calculated by its own code. Report them, but don't calculate new ones yourself.
