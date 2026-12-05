@@ -110,6 +110,8 @@ PROJECT_MEMBERS_FROM_ANY_COMPANY = True
 import os  # noqa: E402
 
 AI_PROVIDER = os.environ.get("AI_PROVIDER", "openai")
+# Run background AI work straight away instead of in a thread. Tests turn this on.
+AI_INLINE = False
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
 OPENAI_CHAT_MODEL = os.environ.get("OPENAI_CHAT_MODEL", "gpt-6.2-astra")
 OPENAI_EMBEDDING_MODEL = os.environ.get("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small")
