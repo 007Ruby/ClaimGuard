@@ -1,8 +1,11 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import Markdown, { defaultUrlTransform, type Components } from "react-markdown";
 import { Link } from "react-router-dom";
+import remarkGfm from "remark-gfm";
 import type { Citation } from "../../api/types";
 
-const MARKER = /(\[[CEIN]\d+\])/;
+const MARKER = /\[([CEIN]\d+)\]/g;
+const CITE = "cite:";
 
 function citationLink(citation: Citation): string | null {
   if (citation.kind === "event" && citation.event_id) return `/events/${citation.event_id}`;
@@ -11,32 +14,47 @@ function citationLink(citation: Citation): string | null {
   return null;
 }
 
-/** Shows an answer with each [C1]-style marker turned into a link or an expandable quote. */
+/** Turn each [C1] the server knows into a Markdown link with a cite: address, so it can be drawn as a citation. */
+export function markCitations(content: string, keys: Set<string>) {
+  return content.replace(MARKER, (whole, key: string) => (keys.has(key) ? `[\\[${key}\\]](${CITE}${key})` : whole));
+}
+
+// Only cite: addresses are added to the default list of safe links. Everything else is filtered as normal.
+const urlTransform = (url: string) => (url.startsWith(CITE) ? url : defaultUrlTransform(url));
+
+/** Shows an answer as formatted Markdown, with each [C1]-style marker as a link or an expandable quote. */
 export function MessageText({ content, citations }: { content: string; citations: Citation[] }) {
   const [open, setOpen] = useState<Citation | null>(null);
-  const byKey = new Map(citations.map((citation) => [`[${citation.key}]`, citation]));
+  const byKey = new Map(citations.map((citation) => [citation.key, citation]));
+
+  const cite = (key: string, children: ReactNode) => {
+    const citation = byKey.get(key)!;
+    const to = citationLink(citation);
+    if (to) return <Link to={to} className="cite" title={citation.label}>{children}</Link>;
+    return (
+      <button type="button" className="cite" title={citation.label} aria-expanded={open === citation} onClick={() => setOpen(open === citation ? null : citation)}>
+        {children}
+      </button>
+    );
+  };
+
+  const components: Components = {
+    a: ({ href = "", children }) =>
+      href.startsWith(CITE) ? cite(href.slice(CITE.length), children) : <a href={href} target="_blank" rel="noreferrer noopener">{children}</a>,
+  };
+
   return (
-    <>
-      <p className="prewrap">
-        {content.split(MARKER).map((part, index) => {
-          const citation = byKey.get(part);
-          if (!citation) return <span key={index}>{part}</span>;
-          const to = citationLink(citation);
-          return to ? (
-            <Link key={index} to={to} className="cite" title={citation.label}>{part}</Link>
-          ) : (
-            <button key={index} type="button" className="cite" title={citation.label} aria-expanded={open === citation} onClick={() => setOpen(open === citation ? null : citation)}>
-              {part}
-            </button>
-          );
-        })}
-      </p>
+    <div className="markdown">
+      {/* Raw HTML in an answer is shown as text, never run, because react-markdown ignores it by default. */}
+      <Markdown remarkPlugins={[remarkGfm]} components={components} urlTransform={urlTransform}>
+        {markCitations(content, new Set(byKey.keys()))}
+      </Markdown>
       {open && (
         <blockquote className="cite-excerpt">
           <strong>{open.label}</strong>
           <span className="prewrap">{open.excerpt}</span>
         </blockquote>
       )}
-    </>
+    </div>
   );
 }

@@ -208,3 +208,14 @@ button, input, textarea, select { font: inherit; color: inherit; }
   .chat-sidebar { max-height: 28vh; border-right: 0; border-bottom: 1px solid var(--rule); }
   .starters { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Chat answers rendered from Markdown. */
+.markdown { display: grid; gap: 10px; }
+.markdown > * { margin: 0; }
+.markdown ul, .markdown ol { display: grid; gap: 4px; padding-left: 22px; }
+.markdown h1, .markdown h2, .markdown h3 { font-size: 16px; }
+.markdown code { padding: 1px 4px; border-radius: 3px; background: var(--line-tint); font-size: 13px; }
+.markdown table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.markdown th, .markdown td { padding: 6px 8px; border: 1px solid var(--rule); text-align: left; vertical-align: top; }
+.markdown th { background: var(--paper); }
+.msg-bot .markdown { overflow-x: auto; }
