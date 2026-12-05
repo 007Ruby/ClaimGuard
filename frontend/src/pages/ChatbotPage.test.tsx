@@ -1,6 +1,6 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ChatMessage, DraftState } from "../api/types";
 import { renderInProject } from "../test/project";
 import { stubApi } from "../test/stubApi";
@@ -24,6 +24,7 @@ const BASE = {
   [`GET ${P}/chats/t1/`]: thread([QUESTION, ANSWER]),
 };
 
+beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
 test("a new chat offers starter questions and says skill and event are optional", async () => {
