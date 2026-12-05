@@ -9,12 +9,14 @@ from django.utils import timezone
 from accounts.models import Company, User
 from assistant.services import create_note
 from contracts.models import ContractPart
+from contracts.search import current_chunks
 from contracts.services import ingest_contract
 from core import demo_data as demo
 from projects.models import MailboxConnection
 from projects.services import create_project
 from records import services
-from records.models import EmailDetail, Item
+from records.models import AISuggestion, EmailDetail, Item
+from records.quotes import quote_in
 
 CONTRACT = Path(__file__).resolve().parents[3] / "contracts" / "fixtures" / "sama_buildco_contract.pdf"
 
@@ -80,15 +82,45 @@ class Command(BaseCommand):
                 services.mark_not_relevant(user, item)
 
         for spec in demo.ACTIONS:
-            services.record_action(user, events[spec["event"]], spec["title"], spec["body"], day(spec["days_ago"]))
+            items[spec["title"]] = services.record_action(
+                user, events[spec["event"]], spec["title"], spec["body"], day(spec["days_ago"])
+            )
 
         for spec in demo.DEADLINES:
-            deadline = services.add_deadline(
-                user, events[spec["event"]], action=spec["action"],
-                start_date=day(spec["start_days_ago"]), period_days=spec["period_days"],
-            )
+            chunk = self.clause(project, *spec["clause"], spec["quote"])
+            if spec.get("from_ai"):
+                suggestion = self.suggest(project, events[spec["event"]], items[spec["start"]], chunk, spec)
+                deadline = services.confirm_due_date(user, suggestion, start_date=day(spec["start_days_ago"]))
+            else:
+                deadline = services.add_deadline(
+                    user, events[spec["event"]], action=spec["action"],
+                    start_date=day(spec["start_days_ago"]), period_days=spec["period_days"],
+                    source_item=items[spec["start"]], source_chunk=chunk,
+                    source_label=f"{chunk.part.name}, {chunk.heading}", source_quote=spec["quote"],
+                )
             if spec["status"] != "open":
                 services.update_deadline(user, deadline, status=spec["status"])
 
+        for spec in demo.SUGGESTED_DUE_DATES:
+            chunk = self.clause(project, *spec["clause"], spec["quote"])
+            self.suggest(project, events[spec["event"]], items[spec["start"]], chunk, spec)
+
         for spec in demo.NOTES:
             create_note(user, project, spec["note_type"], spec["text"])
+
+    def clause(self, project, part_name, ref, quote):
+        """Find a clause, and refuse to seed a quote that isn't really in it."""
+        chunk = current_chunks(project).filter(part__name=part_name, clause_refs__contains=[ref]).first()
+        if chunk is None or not quote_in(chunk.text, quote):
+            raise CommandError(f"The demo quote for {ref} isn't in {part_name}.")
+        return chunk
+
+    def suggest(self, project, event, item, chunk, spec):
+        return AISuggestion.objects.create(
+            project=project, event=event, item=item, type=AISuggestion.Type.DUE_DATE, reason=spec["reason"],
+            payload={
+                "action": spec["action"], "start_date": item.occurred_at.date().isoformat(), "period_days": spec["period_days"],
+                "day_basis": "calendar", "chunk_id": str(chunk.pk), "clause_label": f"{chunk.part.name}, {chunk.heading}",
+                "quote": spec["quote"],
+            },
+        )
