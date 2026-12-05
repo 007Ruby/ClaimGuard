@@ -1,5 +1,5 @@
 """All changes to records. Views call these, so every change gets an audit entry."""
-from datetime import datetime, time, timezone as dt_timezone
+from datetime import date, datetime, time, timezone as dt_timezone
 
 from django.db import transaction
 from django.utils import timezone
@@ -141,6 +141,38 @@ def add_deadline(actor, event, **fields):
     deadline = Deadline.objects.create(event=event, confirmed_by=actor, **fields)
     record_audit(actor, "deadline.confirmed", deadline, due_date=str(deadline.due_date))
     return deadline
+
+
+@transaction.atomic
+def confirm_due_date(actor, suggestion, **changes):
+    """Turn an AI-suggested due date into a confirmed one. The person may change the details first."""
+    from contracts.models import ContractChunk
+
+    payload = suggestion.payload
+    deadline = add_deadline(
+        actor, suggestion.event,
+        action=changes.get("action", payload["action"]),
+        start_date=changes.get("start_date", date.fromisoformat(payload["start_date"])),
+        period_days=changes.get("period_days", payload["period_days"]),
+        day_basis=changes.get("day_basis", payload["day_basis"]),
+        source_item=suggestion.item,
+        source_chunk=ContractChunk.objects.filter(pk=payload.get("chunk_id")).first(),
+        source_label=payload.get("clause_label", ""),
+        source_quote=payload.get("quote", ""),
+        suggestion=suggestion,
+    )
+    _decide(actor, [suggestion], lambda _: True)
+    record_audit(actor, "due_date.suggestion_confirmed", suggestion, deadline=str(deadline.pk), changed=sorted(changes))
+    return deadline
+
+
+@transaction.atomic
+def dismiss_due_date(actor, suggestion, reason=""):
+    """Reject a suggested due date. It isn't suggested again for the same record and clause."""
+    suggestion.payload = {**suggestion.payload, "dismissed_reason": reason}
+    _decide(actor, [suggestion], lambda _: False)
+    record_audit(actor, "due_date.suggestion_dismissed", suggestion, reason=reason)
+    return suggestion
 
 
 @transaction.atomic
