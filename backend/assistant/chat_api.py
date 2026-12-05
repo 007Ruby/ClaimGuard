@@ -20,6 +20,7 @@ class CitationSerializer(serializers.Serializer):
     kind = serializers.SerializerMethodField()
     event_id = serializers.SerializerMethodField()
     item_id = serializers.UUIDField(allow_null=True)
+    chunk_id = serializers.UUIDField(allow_null=True)
 
     def get_kind(self, citation):
         return {"C": "clause", "E": "event", "I": "item", "N": "note"}.get(citation.key[:1], "other")
