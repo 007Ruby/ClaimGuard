@@ -26,6 +26,11 @@ How emails are sorted
 Events
 - An event is one issue, such as a delay, an instruction or a payment, with all its records. The Events page lists
   them, with search and sorting by last activity or next due date.
+- The AI suggests due dates when a record is filed or an action is recorded, and on "Check for due dates". Each
+  suggestion names the record that starts the clock and quotes the contract words that set the period. Threadline
+  checks the quote is really in the clause, and calculates the date itself. A person confirms or dismisses each one.
+- Every red due date has a "Why?" button. It shows the clause and its quoted words, the record that started the
+  clock, and whether the AI suggested it or a person entered it, with links that open and highlight both.
 - An event's page shows its timeline, newest first. There the user can record an action that really happened (such
   as a notice sent), add a due date by giving a start date and the contract period (Threadline calculates the date
   in calendar or working days), mark a due date done, or not applicable with a reason, and close the event.
@@ -45,6 +50,12 @@ Chatbot
 Contract
 - The contract's full text, part by part, with a contents list. Links from due dates and chatbot answers open
   the exact clause and highlight the quoted words for a few seconds.
+
+Reporting AI mistakes
+- People can report an AI due date that doesn't apply, a dismissed suggestion, a wrong source, or a chat answer.
+  Use "This source is wrong" in a Why? popup, or "Not helpful" under a chat answer. Each has optional comments.
+- Reports are kept for the person and listed under Settings. They're shared with the Threadline team only when the
+  person ticks "Escalate".
 
 Settings
 - Project details: the project's name and its employer, contractor and engineer.
