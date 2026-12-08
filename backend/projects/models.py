@@ -38,6 +38,8 @@ class MailboxConnection(ProjectOwnedModel):
     connected_at = models.DateTimeField()
     subscription_id = models.CharField(max_length=200, blank=True)
     delta_token = models.TextField(blank=True)
+    # Where sync_mail got to in each IMAP folder: {"INBOX": {"uidvalidity": 1, "last_uid": 42}}.
+    sync_state = models.JSONField(default=dict, blank=True)
     token_ref = models.CharField(max_length=500, blank=True, help_text="Reference to the encrypted Outlook token.")
 
 
