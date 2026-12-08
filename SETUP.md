@@ -154,6 +154,28 @@ An inbound email service gives you an address. Every email sent to it is posted 
 
 Postmark has to reach the URL over the internet. Locally, run a tunnel such as `ngrok http 8000`, then use the tunnel's address in place of `localhost:5173` in the URL. Add the tunnel's host to `DJANGO_ALLOWED_HOSTS` in `backend/.env`.
 
+### Your Gmail, read directly
+
+`sync_mail` reads a Gmail inbox and sent folder and imports new emails into the project that uses that address. Emails you receive land in **Action required**. Emails you send land in **You**, where they can be filed under events too. Nothing in Gmail is changed: folders are opened read-only and emails are not marked as read.
+
+1. In your Google Account, turn on **2-Step Verification**, then open **myaccount.google.com/apppasswords**, create an app password called Threadline and copy the 16 letters. Gmail refuses your normal password here.
+2. Add these lines to `backend/.env`. Put the address you'll send test emails from in `IMAP_ONLY_ADDRESSES`, so the rest of your Gmail stays out of Threadline (and away from the AI):
+
+   ```bash
+   IMAP_USERNAME=you@gmail.com
+   IMAP_PASSWORD=abcdabcdabcdabcd
+   IMAP_ONLY_ADDRESSES=you@uni.example.edu
+   ```
+
+3. Give a project your Gmail address, for example with `seed_practice` below, then run this in a second terminal and leave it open:
+
+   ```bash
+   cd backend
+   .venv/bin/python manage.py sync_mail
+   ```
+
+It checks every 60 seconds (`--every 30` to change it, `--once` to check once). `IMAP_HOST` defaults to `imap.gmail.com`; another provider's IMAP server works the same way. Only emails sent after the project was connected are imported, and each is imported once, however often it runs. To disconnect, stop the command and delete the app password in your Google Account.
+
 ## How emails are sorted
 
 When an email arrives, Threadline suggests where it belongs:

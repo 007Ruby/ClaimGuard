@@ -120,3 +120,10 @@ OPENAI_EMBEDDING_MODEL = os.environ.get("OPENAI_EMBEDDING_MODEL", "text-embeddin
 CONTRACT_CONTEXT_MODE = os.environ.get("CONTRACT_CONTEXT_MODE", "hybrid")
 
 INSTALLED_APPS += ["reports"]
+
+# Reading a mailbox over IMAP, for sync_mail. See records/mail_sync.py. The password stays in .env.
+IMAP_HOST = os.environ.get("IMAP_HOST", "imap.gmail.com")
+IMAP_USERNAME = os.environ.get("IMAP_USERNAME", "")
+IMAP_PASSWORD = os.environ.get("IMAP_PASSWORD", "")
+# Optional. Only emails to or from these addresses are imported, so the rest of a personal mailbox stays out.
+IMAP_ONLY_ADDRESSES = [a.strip().lower() for a in os.environ.get("IMAP_ONLY_ADDRESSES", "").split(",") if a.strip()]
