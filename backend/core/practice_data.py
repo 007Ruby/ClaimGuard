@@ -1,0 +1,118 @@
+"""A practice scenario for trying Threadline with your own Gmail. See seed_practice.
+
+It starts part-way through a project, so there is history for the AI to work with. The emails to
+send yourself, and where each should end up, are in the practice guide. Names are fictional.
+"""
+from core.demo_data import NOTICE_28, DETAILED_42, PART_I, PART_PRIORITY, PAYMENT_56  # noqa: F401
+
+PROJECT = {
+    "name": "Reem Gardens — Package 3 (practice)",
+    "employer_name": "SAMA Real Estate Development LLC",
+    "contractor_name": "BuildCo Contracting LLC",
+    "engineer_name": "AECOM Middle East Ltd.",
+}
+
+ENGINEER = "Layla Nasser, Engineer's Representative <l.nasser@engineer.example>"
+SITE = "Site team <site@buildco.example>"
+YOU = "Contracts manager <{you}>"
+
+EVENTS = [
+    {
+        "key": "groundwater",
+        "title": "Unforeseen groundwater at Building D",
+        "description": (
+            "Excavation for the Building D basement struck groundwater at -4.2 m, about 2.5 m higher than the "
+            "Employer's geotechnical report shows. Dewatering was needed before work could continue."
+        ),
+        "days_ago": 20,
+    },
+    {
+        "key": "ei044",
+        "title": "Podium waterproofing change (EI-044)",
+        "description": "The Engineer instructed a PVC membrane in place of the bituminous membrane on the podium deck.",
+        "days_ago": 12,
+    },
+    {
+        "key": "ipc7",
+        "title": "IPC 7 certified short",
+        "description": "Statement 7 claimed AED 4,850,000. The Engineer certified AED 3,920,000, deducting AED 930,000.",
+        "days_ago": 40,
+    },
+    {
+        "key": "crane",
+        "title": "Tower crane TC-1 breakdown",
+        "description": "TC-1's slewing gearbox failed. BuildCo's own crane, out of service while a gearbox is shipped.",
+        "days_ago": 8,
+    },
+]
+
+EMAILS = [
+    {"key": "gw-site", "subject": "Building D excavation — groundwater at -4.2 m", "from": SITE, "to": YOU,
+     "direction": "received", "days_ago": 20, "event": "groundwater",
+     "body": (
+         "Excavation in grid D3–D7 hit water at -4.2 m this morning. The geotechnical report (borehole BH-14) shows "
+         "groundwater at -6.7 m. We have stopped excavating and need dewatering before we can reach formation level "
+         "at -7.5 m. Photos and level readings attached."
+     )},
+    {"key": "gw-notice", "subject": "Notice under Sub-Clauses 4.12 and 20.1 — groundwater at Building D", "from": YOU,
+     "to": ENGINEER, "direction": "sent", "days_ago": 18, "event": "groundwater",
+     "body": (
+         "Dear Layla,\n\nWe give notice under Sub-Clauses 4.12 and 20.1 that on excavating the Building D basement we "
+         "encountered groundwater at -4.2 m, 2.5 m above the level shown in the geotechnical report provided by the "
+         "Employer. We consider this an unforeseeable physical condition. We have mobilised dewatering and will claim "
+         "the resulting extension of time and Cost.\n\nRegards,\nContracts Manager, BuildCo Contracting LLC"
+     )},
+    {"key": "gw-ack", "subject": "RE: Notice under Sub-Clauses 4.12 and 20.1 — groundwater at Building D", "from": ENGINEER,
+     "to": YOU, "direction": "received", "days_ago": 16, "responds_to": "gw-notice", "event": "groundwater",
+     "body": (
+         "Your notice is acknowledged without admitting entitlement. Please keep daily records of pumping hours, "
+         "water levels and plant on site, and submit them weekly."
+     )},
+    {"key": "ei044", "subject": "Engineer's Instruction EI-044 — podium waterproofing", "from": ENGINEER, "to": YOU,
+     "direction": "received", "days_ago": 12, "event": "ei044",
+     "body": (
+         "Under Clause 13 you are instructed to replace the specified bituminous membrane on the podium deck with a "
+         "2 mm PVC membrane (drawing WP-201 rev C). Please submit your proposal under Sub-Clause 13.3, including "
+         "any effect on the programme."
+     )},
+    {"key": "statement-7", "subject": "Interim Statement No. 7", "from": YOU, "to": ENGINEER, "direction": "sent",
+     "days_ago": 40, "event": "ipc7",
+     "body": "Please find attached Interim Statement No. 7 for AED 4,850,000, with the supporting measurement and invoices."},
+    {"key": "ipc7-cert", "subject": "Interim Payment Certificate No. 7", "from": ENGINEER, "to": YOU, "direction": "received",
+     "days_ago": 14, "responds_to": "statement-7", "event": "ipc7",
+     "body": (
+         "IPC 7 is certified at AED 3,920,000. Deducted: AED 610,000 of preliminaries not supported by the agreed "
+         "breakdown, and AED 320,000 of materials on site without delivery notes."
+     )},
+    {"key": "crane", "subject": "TC-1 out of service — slewing gearbox", "from": SITE, "to": YOU, "direction": "received",
+     "days_ago": 8, "event": "crane",
+     "body": (
+         "TC-1's slewing gearbox failed during the morning lift. The supplier is shipping a replacement from Germany, "
+         "about 9 working days. Lifting for Building D is moved to the mobile crane where possible."
+     )},
+    {"key": "parking", "subject": "Office parking passes for January", "from": "Facilities <facilities@buildco.example>",
+     "to": YOU, "direction": "received", "days_ago": 5, "not_relevant": True,
+     "body": "Please renew your office parking pass before 31 December."},
+]
+
+ACTIONS = [
+    {"event": "groundwater", "title": "Dewatering pumps mobilised", "days_ago": 19,
+     "body": "Two 6-inch submersible pumps and a settlement tank hired from AquaMove at AED 2,400 a day."},
+]
+
+DEADLINES = [
+    {"event": "groundwater", "action": "Give notice of claim (Sub-Clause 20.1)", "start_days_ago": 20, "period_days": 28,
+     "status": "done", "start": "gw-site", "clause": (PART_I, "20.1"), "quote": NOTICE_28},
+    {"event": "groundwater", "action": "Submit fully detailed claim", "start_days_ago": 20, "period_days": 42,
+     "status": "open", "start": "gw-site", "clause": (PART_I, "20.1"), "quote": DETAILED_42, "from_ai": True,
+     "reason": "BuildCo became aware of the groundwater on the day the site team reported it, which starts the 42 days."},
+    {"event": "ipc7", "action": "Payment of IPC 7 due (Sub-Clause 14.7)", "start_days_ago": 40, "period_days": 56,
+     "status": "open", "start": "statement-7", "clause": (PART_I, "14.7"), "quote": PAYMENT_56},
+]
+
+SUGGESTED_DUE_DATES = []
+
+NOTES = [
+    {"note_type": "preference", "text": "Sign letters as: Contracts Manager, BuildCo Contracting LLC. Keep a formal tone."},
+    {"note_type": "contract_statement", "text": "Notices go to Layla Nasser, the Engineer's Representative, by email."},
+]

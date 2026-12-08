@@ -1,0 +1,77 @@
+from datetime import timedelta
+from io import StringIO
+
+import pytest
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.test import override_settings
+from django.utils import timezone
+
+from core import practice_data as practice
+from projects.models import MailboxConnection, Project
+from records.fake_imap import FakeImap
+from records.mail_sync import sync_mailbox
+from records.models import Deadline, Event, Item
+from records.selectors import inbox_items, item_tab
+
+pytestmark = pytest.mark.django_db
+GMAIL = "ruby@gmail.example"
+
+
+def seed(username="oid-1", email=GMAIL):
+    out = StringIO()
+    with override_settings(DEBUG=True):
+        call_command("seed_practice", username=username, email=email, stdout=out)
+    return out.getvalue()
+
+
+@pytest.fixture
+def seeded(user):
+    seed()
+    return Project.objects.get(owner=user, name=practice.PROJECT["name"])
+
+
+def test_adds_the_project_to_the_account_with_its_email(user, seeded):
+    mailbox = seeded.mailbox
+    assert mailbox.address == GMAIL and mailbox.status == MailboxConnection.Status.ACTIVE
+    assert timezone.now() - mailbox.connected_at < timedelta(minutes=1)
+    assert Event.objects.filter(project=seeded).count() == len(practice.EVENTS)
+
+
+def test_sent_emails_are_from_the_users_address_and_in_the_you_tab(seeded):
+    tabs = {item.title: item_tab(item) for item in inbox_items(seeded)}
+    assert tabs["Interim Statement No. 7"] == "you"
+    assert tabs["Office parking passes for January"] == "not_relevant"
+    sent = Item.objects.get(project=seeded, title="Interim Statement No. 7").email
+    assert sent.from_to_cc["from"] == f"Contracts manager <{GMAIL}>"
+
+
+def test_due_dates_have_real_sources(seeded):
+    deadlines = Deadline.objects.filter(event__project=seeded)
+    assert deadlines.count() == len(practice.DEADLINES)
+    assert all(d.source_chunk_id and d.source_quote for d in deadlines)
+    claim = deadlines.get(action="Submit fully detailed claim")
+    assert claim.due_date == timezone.now().date() + timedelta(days=22)
+
+
+def test_running_again_changes_nothing(seeded):
+    assert "already has the practice project" in seed()
+    assert Project.objects.filter(name=practice.PROJECT["name"]).count() == 1
+
+
+def test_explains_an_unknown_account(db):
+    with pytest.raises(CommandError, match="No account called nobody"):
+        seed(username="nobody")
+
+
+def test_refuses_to_run_without_debug(user):
+    with override_settings(DEBUG=False), pytest.raises(CommandError, match="DJANGO_DEBUG"):
+        call_command("seed_practice", username="oid-1", email=GMAIL)
+
+
+def test_new_gmail_emails_reach_the_practice_project(seeded):
+    imap = FakeImap()
+    imap.add("INBOX", 1, b"From: Ruby <ruby@uni.example>\nTo: ruby@gmail.example\nSubject: Steel price rise\n"
+                         b"Message-ID: <steel@x>\n\nRebar is up 12%.")
+    sync_mailbox(imap, seeded.mailbox)
+    assert {item.title: item_tab(item) for item in inbox_items(seeded)}["Steel price rise"] == "action"

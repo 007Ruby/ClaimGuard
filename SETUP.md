@@ -176,6 +176,18 @@ Postmark has to reach the URL over the internet. Locally, run a tunnel such as `
 
 It checks every 60 seconds (`--every 30` to change it, `--once` to check once). `IMAP_HOST` defaults to `imap.gmail.com`; another provider's IMAP server works the same way. Only emails sent after the project was connected are imported, and each is imported once, however often it runs. To disconnect, stop the command and delete the app password in your Google Account.
 
+### Practise with your own Gmail
+
+The practice project starts part-way through a job, with four events, their emails and due dates, on your own account and connected to your Gmail. Sign up in the app first, set up `sync_mail` as above, then:
+
+```bash
+cd backend
+.venv/bin/python manage.py seed_practice --username <your-username> --email you@gmail.com
+.venv/bin/python manage.py sync_mail
+```
+
+Send emails to your Gmail from another address, and reply from Gmail. Within a minute each appears in the practice project's inbox: received emails in **Action required** or **Not relevant**, your replies in **You**. The practice guide lists what to send and where each should end up. The demo project is not changed.
+
 ## How emails are sorted
 
 When an email arrives, Threadline suggests where it belongs:
