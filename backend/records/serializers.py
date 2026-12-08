@@ -56,7 +56,10 @@ class ItemSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Item
-        fields = ["id", "type", "title", "body", "occurred_on", "added_at", "event_id", "event_title", "tab", "email", "suggestion"]
+        fields = [
+            "id", "type", "title", "body", "occurred_on", "added_at", "event_id", "event_title", "tab", "email", "suggestion",
+            "not_relevant",
+        ]
 
     def get_email(self, item):
         detail = getattr(item, "email", None) if item.type == Item.Type.EMAIL else None

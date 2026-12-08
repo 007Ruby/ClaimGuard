@@ -35,7 +35,7 @@ def test_demo_records_are_created(seeded):
 def test_inbox_has_items_in_every_tab(seeded):
     project = seeded.projects.get()
     tabs = {item_tab(item) for item in inbox_items(project)}
-    assert tabs == {"action", "filed", "not_relevant"}
+    assert tabs == {"action", "filed", "not_relevant", "you"}
 
 
 def test_replies_link_to_the_email_they_answer(seeded):

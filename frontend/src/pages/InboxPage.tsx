@@ -12,13 +12,17 @@ const TABS: { id: InboxTab; label: string }[] = [
   { id: "action", label: "Action required" },
   { id: "filed", label: "Filed" },
   { id: "not_relevant", label: "Not relevant" },
+  { id: "you", label: "You" },
 ];
+
+// Waiting for a decision: not filed and not set aside. In the You tab this applies to your own emails too.
+const undecided = (item: Item) => !item.event_id && !item.not_relevant && item.tab !== "not_relevant";
 
 function cardTag(item: Item) {
   if (item.event_title) return item.event_title;
-  if (item.tab === "action" && item.suggestion?.type === "existing_event") return `Suggested: ${item.suggestion.event_title}`;
-  if (item.tab === "action" && item.suggestion?.type === "new_event") return "Suggested new event";
-  return item.tab === "not_relevant" ? "Not relevant" : "No event yet";
+  if (undecided(item) && item.suggestion?.type === "existing_event") return `Suggested: ${item.suggestion.event_title}`;
+  if (undecided(item) && item.suggestion?.type === "new_event") return "Suggested new event";
+  return item.tab === "not_relevant" || item.not_relevant ? "Not relevant" : "No event yet";
 }
 
 function EmailDetails({ item }: { item: Item }) {
@@ -36,7 +40,7 @@ function ItemCard(props: {
   item: Item; events: EventSummary[]; expanded: boolean; onToggle: () => void; presetEventId: string | null; onFiled: (eventTitle: string) => void;
 }) {
   const { item, expanded, onToggle } = props;
-  const suggested = !item.event_title && item.tab === "action" && item.suggestion !== null;
+  const suggested = undecided(item) && item.suggestion !== null;
   return (
     <article className="card">
       <button type="button" className="card-head" aria-expanded={expanded} onClick={onToggle}>

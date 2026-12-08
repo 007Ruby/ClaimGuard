@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from django.db.models import Count, F, Max, Min, OuterRef, Prefetch, Q, Subquery
 
 from records.dates import calculate_due_date
-from records.models import AISuggestion, Deadline, Event, Item, ItemEventLink
+from records.models import AISuggestion, Deadline, EmailDetail, Event, Item, ItemEventLink
 
 ACTIVE_LINK = Q(item_links__unlinked_at__isnull=True)
 OPEN_DEADLINE = Q(deadlines__status=Deadline.Status.OPEN)
@@ -93,7 +93,10 @@ def inbox_items(project):
 
 
 def item_tab(item):
-    """Every item lands in exactly one tab. Email reply states join this with Outlook."""
+    """Every item lands in exactly one tab. Emails you sent have their own tab, filed or not."""
+    email = getattr(item, "email", None)
+    if email is not None and email.direction == EmailDetail.Direction.SENT:
+        return "you"
     if item.active_event_id:
         return "filed"
     return "not_relevant" if item.not_relevant else "action"

@@ -141,7 +141,12 @@ class ContextBuilder:
             body = item.body[:MAX_INBOX_CHARS] + ("…" if len(item.body) > MAX_INBOX_CHARS else "")
             key = self._add("I", kind="item", label=item.title, excerpt=body, item_id=str(item.pk))
             sender = getattr(item, "email", None)
-            source = f"email from {sender.from_to_cc.get('from', '')}" if sender else "manual record"
+            if sender is None:
+                source = "manual record"
+            elif sender.direction == "sent":
+                source = f"email you sent to {', '.join(sender.from_to_cc.get('to', []))}"
+            else:
+                source = f"email from {sender.from_to_cc.get('from', '')}"
             lines.append(f"[{key}] {item.occurred_at.date()} {source}: {item.title}{self._suggested(item)}\n{body}")
         if not lines:
             return ""

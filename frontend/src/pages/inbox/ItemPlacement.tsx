@@ -40,17 +40,23 @@ export function ItemPlacement(props: { item: Item; events: EventSummary[]; prese
   const [choice, setChoice] = useState(presetEventId ?? item.event_id ?? suggested ?? "");
   const failure = Object.values(actions).find((action) => action.isError);
   const justCreated = presetEventId !== null && presetEventId !== item.event_id;
+  const unfiled = !item.event_id;
   // When a new event is suggested, reviewing it is the next step, so it's the highlighted button.
-  const suggestsNewEvent = item.tab === "action" && item.suggestion?.type === "new_event" && !justCreated;
+  const suggestsNewEvent = unfiled && item.suggestion?.type === "new_event" && !justCreated;
+  const yours = item.tab === "you";
 
-  if (item.tab === "not_relevant") {
+  if (item.tab === "not_relevant" || (yours && item.not_relevant)) {
     return (
       <div className="stack">
         {item.suggestion?.type === "not_relevant" && (
           <p className="suggestion">Filed here by the AI. <span className="quiet">{item.suggestion.reason}</span></p>
         )}
         {failure && <Failed error={failure.error} />}
-        <div><button type="button" className="btn" onClick={() => actions.relevant.mutate(item.id)}>Move back to Action required</button></div>
+        <div>
+          <button type="button" className="btn" onClick={() => actions.relevant.mutate(item.id)}>
+            {yours ? "Mark relevant" : "Move back to Action required"}
+          </button>
+        </div>
       </div>
     );
   }
@@ -58,7 +64,7 @@ export function ItemPlacement(props: { item: Item; events: EventSummary[]; prese
   return (
     <div className="stack">
       {justCreated && <p className="notice-ok" role="status">Event created. Select Save to file this item under it.</p>}
-      {!justCreated && item.tab === "action" && item.suggestion && <SuggestionNote suggestion={item.suggestion} />}
+      {!justCreated && unfiled && item.suggestion && <SuggestionNote suggestion={item.suggestion} />}
       {failure && <Failed error={failure.error} />}
       <div className="row">
         <label className="field">
@@ -83,7 +89,7 @@ export function ItemPlacement(props: { item: Item; events: EventSummary[]; prese
         <Link className={suggestsNewEvent ? "btn btn-primary" : "btn"} to={`/events/new?item=${item.id}`}>
           {suggestsNewEvent ? "Review suggested event" : "New event"}
         </Link>
-        {item.tab === "filed" && <button type="button" className="btn" onClick={() => actions.unlink.mutate(item.id)}>Remove from event</button>}
+        {!unfiled && <button type="button" className="btn" onClick={() => actions.unlink.mutate(item.id)}>Remove from event</button>}
         <button type="button" className="btn" onClick={() => actions.notRelevant.mutate(item.id)}>Mark not relevant</button>
       </div>
     </div>
