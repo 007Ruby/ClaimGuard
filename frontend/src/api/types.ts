@@ -112,7 +112,7 @@ export interface EventDetail extends Omit<EventSummary, "item_count" | "last_act
   suggested_due_dates?: DueDateSource[];
 }
 
-export type InboxTab = "action" | "filed" | "not_relevant";
+export type InboxTab = "action" | "filed" | "not_relevant" | "you";
 
 export interface Suggestion {
   id: string;
@@ -145,6 +145,7 @@ export interface Item {
   tab: InboxTab;
   email: EmailInfo | null;
   suggestion: Suggestion | null;
+  not_relevant?: boolean;
 }
 
 export interface Brief {
