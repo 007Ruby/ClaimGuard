@@ -31,12 +31,13 @@ class Command(BaseCommand):
         names = ", ".join(m.project.name for m in mailboxes)
         self.stdout.write(f"Reading {username} into: {names}. Press Ctrl+C to stop.")
         while True:
-            self.check(username, password, mailboxes)
+            self.check_mailboxes(username, password, mailboxes)
             if once:
                 return
             time.sleep(max(every, 10))
 
-    def check(self, username, password, mailboxes):
+    # Not called check(): Django's own check() runs before every command from the terminal.
+    def check_mailboxes(self, username, password, mailboxes):
         try:
             client = connect(settings.IMAP_HOST, username, password)
         except MailSyncError as error:
