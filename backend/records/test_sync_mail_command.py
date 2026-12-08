@@ -83,3 +83,11 @@ def test_a_dropped_connection_is_reported_not_fatal(gmail, imap, mailbox, monkey
 def test_the_setup_guide_explains_the_gmail_app_password():
     guide = (Path(__file__).resolve().parents[2] / "SETUP.md").read_text()
     assert "apppasswords" in guide and "manage.py sync_mail" in guide and "IMAP_ONLY_ADDRESSES" in guide
+
+
+def test_runs_with_djangos_startup_checks_like_the_terminal(gmail, imap, mailbox):
+    # call_command skips Django's checks by default; the terminal doesn't.
+    imap.add("INBOX", 1, email(1))
+    out = StringIO()
+    call_command("sync_mail", once=True, skip_checks=False, stdout=out)
+    assert "INBOX: added: Email 1" in out.getvalue()
