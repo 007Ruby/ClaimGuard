@@ -147,39 +147,90 @@ function DueDateCheck({ eventId }: { eventId: string }) {
   );
 }
 
+type DeadlineChange = { status?: string; status_reason?: string; due_date_override?: string | null; override_reason?: string };
+
+/** Change the date by hand, or put the calculated date back. The calculated date is never lost. */
+function DueDateOverride({ entry, update }: { entry: TimelineEntry; update: (changes: DeadlineChange) => void }) {
+  const [date, setDate] = useState(entry.date);
+  const [reason, setReason] = useState("");
+  const calculatedBy = entry.origin === "ai" ? "the AI's date" : "the calculated date";
+  return (
+    <div className="stack">
+      {entry.calculated_date && (
+        <p className="small">
+          Changed by hand. {entry.origin === "ai" ? "The AI's date" : "The calculated date"} was {formatDate(entry.calculated_date)}.{" "}
+          <button type="button" className="linklike" onClick={() => update({ due_date_override: null })}>Reset to {calculatedBy}</button>
+        </p>
+      )}
+      <div className="row">
+        <label className="field">Change the date<input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
+        <label className="field">Why? (optional)<input value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+        <button
+          type="button"
+          className="btn"
+          disabled={!date || date === entry.date}
+          onClick={() => update({ due_date_override: date, override_reason: reason.trim() })}
+        >
+          Save date
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function DeadlineActions({ entry }: { entry: TimelineEntry }) {
   const project = useProject();
   const [reason, setReason] = useState("");
   const [comment, setComment] = useState("");
   const [escalate, setEscalate] = useState(false);
-  const fromAi = entry.origin === "ai";
-  const update = useProjectMutation(project.id, async (changes: { status: string; status_reason?: string }) => {
+  const update = useProjectMutation(project.id, async (changes: DeadlineChange) => {
     await sendJson(projectPath(project.id, `deadlines/${entry.id}/`), "PATCH", changes);
-    // An AI due date that doesn't apply is a mistake worth recording, so it's also reported.
-    if (fromAi && changes.status === "not_applicable") {
+    // A due date that doesn't apply is saved as a report for the person, and escalated if they tick it.
+    if (changes.status === "not_applicable") {
       await sendReport(project.id, "due_date_not_applicable", entry.id, { comment: comment.trim(), escalate });
     }
   });
-  if (entry.status !== "open") return <p className="small quiet">{entry.status === "done" ? "Done" : "Not applicable"}</p>;
+  const failed = update.isError && <Failed error={update.error} />;
+
+  if (entry.status !== "open") {
+    return (
+      <div className="stack">
+        <p className="small quiet">
+          {entry.status === "done" ? "Done." : `Not applicable${entry.status_reason ? `: ${entry.status_reason}` : "."}`}
+        </p>
+        <div>
+          <button type="button" className="btn" onClick={() => update.mutate({ status: "open" })}>
+            {entry.status === "done" ? "Mark not done" : "Make applicable again"}
+          </button>
+        </div>
+        {failed}
+      </div>
+    );
+  }
   return (
-    <div className="row">
-      <button type="button" className="btn" onClick={() => update.mutate({ status: "done" })}>Mark done</button>
-      <label className="field">Reason it doesn't apply<input value={reason} onChange={(event) => setReason(event.target.value)} /></label>
-      {fromAi && (
-        <>
+    <div className="stack">
+      <div className="row">
+        <button type="button" className="btn" onClick={() => update.mutate({ status: "done" })}>Mark done</button>
+      </div>
+      <DueDateOverride entry={entry} update={(changes) => update.mutate(changes)} />
+      <div className="stack">
+        <div className="row">
+          <label className="field">Reason it doesn't apply<input value={reason} onChange={(event) => setReason(event.target.value)} /></label>
           <label className="field">Anything else for the team? (optional)<input value={comment} onChange={(event) => setComment(event.target.value)} /></label>
-          <EscalateTick checked={escalate} onChange={setEscalate} />
-        </>
-      )}
-      <button
-        type="button"
-        className="btn"
-        disabled={!reason.trim()}
-        onClick={() => update.mutate({ status: "not_applicable", status_reason: reason.trim() })}
-      >
-        Not applicable
-      </button>
-      {update.isError && <Failed error={update.error} />}
+        </div>
+        <EscalateTick checked={escalate} onChange={setEscalate} />
+        <div>
+          <button
+            type="button"
+            className="btn"
+            disabled={!reason.trim()}
+            onClick={() => update.mutate({ status: "not_applicable", status_reason: reason.trim() })}
+          >
+            Not applicable
+          </button>
+        </div>
+      </div>
+      {failed}
     </div>
   );
 }

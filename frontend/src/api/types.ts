@@ -56,6 +56,8 @@ export interface DueDateSource {
   confirmed_by?: string;
   clause: SourceClause | null;
   start_record: SourceRecord | null;
+  calculated_due_date?: string | null;
+  override?: { date: string; reason: string } | null;
 }
 
 export interface TimelineEntry {
@@ -67,6 +69,8 @@ export interface TimelineEntry {
   responds_to_id: string | null;
   status: "open" | "done" | "not_applicable" | null;
   origin?: "ai" | "manual";
+  status_reason?: string;
+  calculated_date?: string | null;
 }
 
 export type ReportKind = "due_date_not_applicable" | "due_date_dismissed" | "wrong_source" | "chat_answer";

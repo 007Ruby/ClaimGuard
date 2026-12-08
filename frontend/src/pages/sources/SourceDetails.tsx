@@ -35,6 +35,13 @@ export function SourceDetails({ source }: { source: DueDateSource }) {
           {source.due_date ? `, so it's due ${formatDate(source.due_date)}.` : "."}
         </p>
       )}
+      {source.override && (
+        <p>
+          <strong>Changed by hand to {formatDate(source.override.date)}</strong>
+          {source.calculated_due_date && ` (calculated: ${formatDate(source.calculated_due_date)})`}
+          {source.override.reason && `: ${source.override.reason}`}
+        </p>
+      )}
       <p className="quiet small">{ORIGIN[source.origin](source.confirmed_by)}</p>
       {source.reason && <p className="quiet small">The AI's reasoning: {source.reason}</p>}
     </div>

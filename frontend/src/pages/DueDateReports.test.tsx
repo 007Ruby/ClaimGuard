@@ -37,12 +37,12 @@ test("an AI due date that doesn't apply is also reported, escalated when ticked"
   ]);
 });
 
-test("a manual due date that doesn't apply isn't reported", async () => {
-  const api = renderEvent([deadline("d1", "manual")], { [`PATCH ${P}/deadlines/d1/`]: {} });
+test("a manual due date that doesn't apply can be escalated too", async () => {
+  const api = renderEvent([deadline("d1", "manual")], { [`PATCH ${P}/deadlines/d1/`]: {}, [`POST ${P}/reports/`]: {} });
   await userEvent.type(await screen.findByLabelText("Reason it doesn't apply"), "Withdrawn");
-  expect(screen.queryByRole("checkbox", { name: /Escalate/ })).toBeNull();
+  await userEvent.click(screen.getByRole("checkbox", { name: /Escalate/ }));
   await userEvent.click(screen.getByRole("button", { name: "Not applicable" }));
-  expect(api.sent(`POST ${P}/reports/`)).toEqual([]);
+  expect(api.sent(`POST ${P}/reports/`)).toEqual([{ kind: "due_date_not_applicable", target_id: "d1", comment: "", escalate: true }]);
 });
 
 test("dismissing a suggestion reports it with the reason and the tick", async () => {

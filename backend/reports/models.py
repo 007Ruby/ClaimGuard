@@ -12,7 +12,7 @@ class AIReport(ProjectOwnedModel):
     """
 
     class Kind(models.TextChoices):
-        DUE_DATE_NOT_APPLICABLE = "due_date_not_applicable", "AI due date marked not applicable"
+        DUE_DATE_NOT_APPLICABLE = "due_date_not_applicable", "Due date marked not applicable"
         DUE_DATE_DISMISSED = "due_date_dismissed", "Suggested due date dismissed"
         WRONG_SOURCE = "wrong_source", "Due date source marked wrong"
         CHAT_ANSWER = "chat_answer", "Chat answer marked not helpful"
