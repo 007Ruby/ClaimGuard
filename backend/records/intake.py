@@ -53,6 +53,7 @@ def _suggest(item):
     from records.triage import suggest_placement
 
     try:
-        suggest_placement(item)
+        # Something you sent is never set aside as noise by the AI. You decide that yourself.
+        suggest_placement(item, relevant_only=item.email.direction == EmailDetail.Direction.SENT)
     except Exception:
         logger.exception("Couldn't suggest an event for item %s", item.pk)
