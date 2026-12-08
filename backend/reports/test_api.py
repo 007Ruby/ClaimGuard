@@ -48,9 +48,10 @@ def test_reports_are_saved_and_listed_for_their_author(manager_api, project, ai_
     assert [entry["kind_label"] for entry in listed] == ["Due date source marked wrong"]
 
 
-def test_manual_due_dates_cant_be_reported_as_ai_mistakes(manager_api, project, user, ai_deadline):
+def test_manual_due_dates_can_be_reported_but_not_as_a_wrong_ai_source(manager_api, project, user, ai_deadline):
     manual = services.add_deadline(user, ai_deadline.event, action="Mine", start_date=date(2026, 11, 3), period_days=7)
-    assert send(manager_api, project, "due_date_not_applicable", manual).status_code == 400
+    assert send(manager_api, project, "wrong_source", manual).status_code == 400
+    assert send(manager_api, project, "due_date_not_applicable", manual, escalate=True).status_code == 201
 
 
 def test_dismissed_suggestions_and_own_chat_answers_can_be_reported(manager_api, project, user, ai_deadline):

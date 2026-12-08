@@ -55,8 +55,9 @@ class ProjectReportView(ProjectAPIView):
         """Each kind of report points at one kind of AI output, inside this project."""
         if kind in (AIReport.Kind.DUE_DATE_NOT_APPLICABLE, AIReport.Kind.WRONG_SOURCE):
             deadline = get_object_or_404(Deadline, pk=target_id, event__project=self.project)
-            if deadline.suggestion_id is None:
-                raise ValidationError({"target_id": "Only due dates suggested by the AI can be reported."})
+            # Any due date can be reported as not applying. Only the AI's own sources can be reported as wrong.
+            if kind == AIReport.Kind.WRONG_SOURCE and deadline.suggestion_id is None:
+                raise ValidationError({"target_id": "Only due dates suggested by the AI can have a wrong source."})
             return deadline
         if kind == AIReport.Kind.DUE_DATE_DISMISSED:
             return get_object_or_404(AISuggestion, pk=target_id, project=self.project, type=AISuggestion.Type.DUE_DATE)
