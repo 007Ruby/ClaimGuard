@@ -153,9 +153,16 @@ class Deadline(CompanyOwnedModel):
     source_quote = models.TextField(blank=True)
     # Set when the date came from an AI suggestion that a person confirmed.
     suggestion = models.ForeignKey("AISuggestion", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # The date worked out from the start date and period. Kept even when a person sets the date by hand,
+    # so it can be shown beside theirs and restored.
+    calculated_due_date = models.DateField(null=True, blank=True)
+    due_date_override = models.DateField(null=True, blank=True)
+    override_reason = models.TextField(blank=True)
 
     def save(self, *args, **kwargs):
-        self.due_date = calculate_due_date(self.start_date, self.period_days, self.day_basis)
+        self.calculated_due_date = calculate_due_date(self.start_date, self.period_days, self.day_basis)
+        # due_date is what everything else reads, so it always holds the date in force.
+        self.due_date = self.due_date_override or self.calculated_due_date
         super().save(*args, **kwargs)
 
 

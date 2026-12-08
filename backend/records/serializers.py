@@ -118,11 +118,14 @@ class DueDateChangesSerializer(serializers.ModelSerializer):
 class DeadlineUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Deadline
-        fields = ["action", "start_date", "period_days", "day_basis", "status", "status_reason"]
+        fields = ["action", "start_date", "period_days", "day_basis", "status", "status_reason", "due_date_override", "override_reason"]
         extra_kwargs = {field: {"required": False} for field in fields}
 
 
 class DeadlineSerializer(serializers.ModelSerializer):
     class Meta:
         model = Deadline
-        fields = ["id", "action", "start_date", "period_days", "day_basis", "due_date", "status", "status_reason"]
+        fields = [
+            "id", "action", "start_date", "period_days", "day_basis", "due_date", "status", "status_reason",
+            "calculated_due_date", "due_date_override", "override_reason",
+        ]

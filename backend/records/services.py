@@ -181,6 +181,10 @@ def update_deadline(actor, deadline, **fields):
     reason = fields.get("status_reason", deadline.status_reason)
     if status == Deadline.Status.NOT_APPLICABLE and not reason.strip():
         raise ValidationError({"status_reason": "Give a reason when a deadline doesn't apply."})
+    if status == Deadline.Status.OPEN:
+        fields["status_reason"] = ""  # Reopened, so the old reason no longer applies. The history keeps it.
+    if "due_date_override" in fields and fields["due_date_override"] is None:
+        fields["override_reason"] = ""  # Back to the calculated date.
     changes = _apply(deadline, fields)
     deadline.save()  # Recalculates the due date.
     record_audit(actor, "deadline.updated", deadline, **changes)

@@ -65,6 +65,8 @@ def deadline_source(deadline):
         "origin": "ai" if suggestion else "manual", "reason": suggestion.reason if suggestion else "",
         "confirmed_by": deadline.confirmed_by.display_name or deadline.confirmed_by.username,
         "clause": clause, "start_record": _record(deadline.source_item, deadline.event_id),
+        "calculated_due_date": deadline.calculated_due_date,
+        "override": {"date": deadline.due_date_override, "reason": deadline.override_reason} if deadline.due_date_override else None,
         "event": {"id": str(deadline.event_id), "title": deadline.event.title},
     }
 
@@ -122,8 +124,10 @@ def build_timeline(event):
                 "body": f"{deadline.period_days} {deadline.get_day_basis_display().lower()} from {deadline.start_date}.",
                 "responds_to_id": None,
                 "status": deadline.status,
-                # AI due dates can be reported when they turn out not to apply.
+                "status_reason": deadline.status_reason,
                 "origin": "ai" if deadline.suggestion_id else "manual",
+                # Set when a person changed the date by hand, so the calculated one can be offered back.
+                "calculated_date": deadline.calculated_due_date if deadline.due_date_override else None,
             }
         )
     return sorted(entries, key=lambda entry: entry["date"], reverse=True)
