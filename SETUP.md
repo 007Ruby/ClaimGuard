@@ -188,6 +188,17 @@ cd backend
 
 Send emails to your Gmail from another address, and reply from Gmail. Within a minute each appears in the practice project's inbox: received emails in **Action required** or **Not relevant**, your replies in **You**. The practice guide lists what to send and where each should end up. The demo project is not changed.
 
+### Measure how well emails are sorted
+
+`eval_triage` sends the practice emails E1 to E14 through the real intake and scores where the AI files each one against the practice guide's answers. It works in a temporary copy that is rolled back, so nothing is saved and no project changes. It needs `OPENAI_API_KEY`, and each run costs one AI call per email.
+
+```bash
+cd backend
+.venv/bin/python manage.py eval_triage --runs 3 --json before.json
+```
+
+Each wrong answer shows what was expected, what the AI chose and its reason. The AI doesn't answer the same way every time, so run it more than once. Save a baseline with `--json`, change the instructions in `records/triage.py`, then run it again and compare.
+
 ## How emails are sorted
 
 When an email arrives, Threadline suggests where it belongs:
