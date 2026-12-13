@@ -2,6 +2,7 @@
 from datetime import date, timedelta
 
 from django.db.models import Count, F, Max, Min, OuterRef, Prefetch, Q, Subquery
+from django.db.models.functions import Coalesce
 
 from records.dates import calculate_due_date
 from records.models import AISuggestion, Deadline, EmailDetail, Event, Item, ItemEventLink
@@ -12,12 +13,20 @@ OPEN_DEADLINE = Q(deadlines__status=Deadline.Status.OPEN)
 
 def events_with_summary(project):
     next_open = Deadline.objects.filter(event=OuterRef("pk"), status=Deadline.Status.OPEN, due_date__isnull=False)
+    # A subquery, so it can't multiply the other counts' joins.
+    waiting = (
+        AISuggestion.objects.filter(
+            event=OuterRef("pk"), type=AISuggestion.Type.DUE_DATE, status=AISuggestion.Status.PENDING,
+        ).values("event").annotate(n=Count("pk")).values("n")
+    )
     return Event.objects.filter(project=project).annotate(
         item_count=Count("item_links", filter=ACTIVE_LINK, distinct=True),
         last_activity=Max("item_links__item__occurred_at", filter=ACTIVE_LINK),
         next_due=Min("deadlines__due_date", filter=OPEN_DEADLINE),
         # The due date behind next_due, so its source can be shown.
         next_due_id=Subquery(next_open.order_by("due_date").values("id")[:1]),
+        # Suggested due dates nobody has confirmed or dismissed yet, so the list can point to them.
+        suggested_due_date_count=Coalesce(Subquery(waiting[:1]), 0),
     )
 
 

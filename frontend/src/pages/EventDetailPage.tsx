@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { projectPath, useEvent, useProjectMutation } from "../api/queries";
 import type { DueDateSource, TimelineEntry } from "../api/types";
 import { useProject } from "../app/ProjectContext";
@@ -235,12 +235,20 @@ function DeadlineActions({ entry }: { entry: TimelineEntry }) {
   );
 }
 
+function useScrollToHash(ready: boolean) {
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (ready && hash) document.getElementById(hash.slice(1))?.scrollIntoView?.({ block: "start" });
+  }, [ready, hash]);
+}
+
 export function EventDetailPage() {
   const project = useProject();
   const { eventId = "" } = useParams();
   const [params] = useSearchParams();
   const target = params.get("item");
   const query = useEvent(project.id, eventId);
+  useScrollToHash(Boolean(query.data));
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(target ? [target] : []));
   const [highlighted, setHighlighted] = useState(target);
 
@@ -301,7 +309,7 @@ export function EventDetailPage() {
         <DueDateCheck eventId={event.id} />
       </p>
       {(event.suggested_due_dates ?? []).length > 0 && (
-        <section className="stack" aria-label="Suggested due dates">
+        <section className="stack" aria-label="Suggested due dates" id="suggested-due-dates">
           <h2>Suggested due dates</h2>
           {event.suggested_due_dates!.map((suggestion) => <SuggestedDueDate key={suggestion.id} suggestion={suggestion} />)}
         </section>
