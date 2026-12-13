@@ -28,6 +28,8 @@ export interface EventSummary {
   last_activity: string | null;
   next_due: string | null;
   next_due_id?: string | null;
+  // Suggested due dates waiting for someone to confirm or dismiss them.
+  suggested_due_date_count?: number;
 }
 
 export interface SourceClause {
