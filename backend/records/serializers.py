@@ -17,9 +17,12 @@ class EventSummarySerializer(EventSerializer):
     last_activity = serializers.DateTimeField(read_only=True)
     next_due = serializers.DateField(read_only=True)
     next_due_id = serializers.UUIDField(read_only=True)
+    suggested_due_date_count = serializers.IntegerField(read_only=True)
 
     class Meta(EventSerializer.Meta):
-        fields = EventSerializer.Meta.fields + ["item_count", "last_activity", "next_due", "next_due_id"]
+        fields = EventSerializer.Meta.fields + [
+            "item_count", "last_activity", "next_due", "next_due_id", "suggested_due_date_count",
+        ]
 
 
 class ProjectEventField(serializers.Field):
