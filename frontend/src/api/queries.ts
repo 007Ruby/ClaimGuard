@@ -7,13 +7,13 @@ export const projectPath = (projectId: string, suffix = "") => `/api/projects/${
 // Every record query starts with this key, so one change can refresh them all.
 const scope = (projectId: string) => ["project", projectId];
 
-function useProjectQuery<T>(projectId: string, suffix: string) {
-  return useQuery({ queryKey: [...scope(projectId), suffix], queryFn: () => api<T>(projectPath(projectId, suffix)) });
+function useProjectQuery<T>(projectId: string, suffix: string, enabled = true) {
+  return useQuery({ queryKey: [...scope(projectId), suffix], queryFn: () => api<T>(projectPath(projectId, suffix)), enabled });
 }
 
 export const useProjects = () => useQuery({ queryKey: ["projects"], queryFn: () => api<Project[]>("/api/projects/") });
 export const useMembers = (projectId: string) => useProjectQuery<Member[]>(projectId, "members/");
-export const useEvents = (projectId: string) => useProjectQuery<EventSummary[]>(projectId, "events/");
+export const useEvents = (projectId: string, enabled = true) => useProjectQuery<EventSummary[]>(projectId, "events/", enabled);
 export const useEvent = (projectId: string, eventId: string) => useProjectQuery<EventDetail>(projectId, `events/${eventId}/`);
 export const useItems = (projectId: string) => useProjectQuery<Item[]>(projectId, "items/");
 export function useItem(projectId: string, itemId: string | null) {
@@ -23,7 +23,7 @@ export function useItem(projectId: string, itemId: string | null) {
     enabled: itemId !== null,
   });
 }
-export const useBrief = (projectId: string) => useProjectQuery<Brief>(projectId, "brief/");
+export const useBrief = (projectId: string, enabled = true) => useProjectQuery<Brief>(projectId, "brief/", enabled);
 export const useCalendar = (projectId: string, month: string) => useProjectQuery<CalendarMonth>(projectId, `calendar/?month=${month}`);
 export const useContract = (projectId: string) => useProjectQuery<ContractSummary>(projectId, "contract/");
 export const useContractText = (projectId: string) => useProjectQuery<{ parts: ContractPartText[] }>(projectId, "contract/text/");

@@ -7,6 +7,10 @@ APP_GUIDE = """THREADLINE APP GUIDE
 Use this to answer questions about how Threadline itself works. If something isn't described here, say Threadline
 doesn't do that yet rather than guessing.
 
+The menu
+- A count beside Inbox shows how many items wait to be sorted, and a count beside Events shows how many suggested due
+  dates wait for review.
+
 Inbox
 - Every email and manual record for the project, in three tabs. Action required holds items that need a decision.
   Filed holds items linked to an event. Not relevant holds items set aside as noise.
