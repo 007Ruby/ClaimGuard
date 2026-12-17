@@ -23,7 +23,7 @@ def test_reports_wrong_answers_and_accuracy(monkeypatch, tmp_path):
     assert "E10  WRONG  Minutes of Progress Meeting No. 18" in output
     assert "got:      New event (Something else)" in output
     assert "E10: right in 0 of 2 runs" in output
-    assert "Accuracy: 92.9% (26 of 28)" in output
+    assert "Accuracy: 92.9% (26 of 28 fully right)" in output
     saved = json.loads(Path(tmp_path / "out.json").read_text())
     assert len(saved["runs"]) == 2 and saved["summary"]["accuracy"] == 92.9
 

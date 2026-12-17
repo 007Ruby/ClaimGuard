@@ -2,6 +2,7 @@
 
 eval_triage sends these through the real intake and scores the AI against "expect":
 - {"type": "existing", "events": [...]}: an existing event, any of those listed.
+- {"type": "existing", "events": [...], "need": "all"}: every event listed. Finding some earns partial credit.
 - {"type": "new", "as": key, "title": ...}: a new event. The evaluation then creates it under that key.
 - {"type": "not_relevant"}.
 Keep the text the same as the guide, so the scores describe what a person sees in practice.
@@ -62,7 +63,8 @@ EMAILS = [
              "dewatering records for Building D; BuildCo to submit the EI-044 proposal; the Engineer to review the "
              "IPC 7 deductions on receipt of delivery notes; BuildCo to give a recovery plan for TC-1.\n\nLayla "
              "Nasser, Engineer's Representative, AECOM",
-     "expect": {"type": "existing", "events": ["groundwater", "ei044", "ipc7", "crane"]}},
+     # Minutes are evidence for every issue they discuss, so they belong under all four events.
+     "expect": {"type": "existing", "events": ["groundwater", "ei044", "ipc7", "crane"], "need": "all"}},
     {"key": "E11", "subject": "Your free pass to Big 5 Construct 2026",
      "body": "Register now for your free visitor pass to Big 5 Construct at Dubai World Trade Centre. Over 2,000 "
              "exhibitors, CPD-accredited talks and the latest in construction technology.\n\nThe Big 5 events team",
