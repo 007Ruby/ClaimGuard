@@ -116,9 +116,22 @@ def item_tab(item):
     return "not_relevant" if item.not_relevant else "action"
 
 
+def _other_events(event, item_ids):
+    """For each record, the other events it's also filed under, so its wider context is one click away."""
+    others = {}
+    links = (
+        ItemEventLink.objects.filter(item_id__in=item_ids, unlinked_at__isnull=True).exclude(event=event)
+        .select_related("event").order_by("linked_at")
+    )
+    for link in links:
+        others.setdefault(link.item_id, []).append({"id": str(link.event_id), "title": link.event.title})
+    return others
+
+
 def build_timeline(event):
     """Everything on an event as one list, newest first, ordered by when it happened."""
-    links = event.item_links.filter(unlinked_at__isnull=True).select_related("item")
+    links = list(event.item_links.filter(unlinked_at__isnull=True).select_related("item", "item__email"))
+    also_in = _other_events(event, [link.item_id for link in links])
     entries = [
         {
             "id": str(link.item_id),
@@ -128,6 +141,9 @@ def build_timeline(event):
             "body": link.item.body,
             "responds_to_id": str(link.item.responds_to_id) if link.item.responds_to_id else None,
             "status": None,
+            # Received or sent, for emails, so the timeline shows who said what.
+            "direction": getattr(getattr(link.item, "email", None), "direction", None),
+            "also_in": also_in.get(link.item_id, []),
         }
         for link in links
     ]

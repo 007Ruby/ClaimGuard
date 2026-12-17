@@ -73,6 +73,10 @@ export interface TimelineEntry {
   origin?: "ai" | "manual";
   status_reason?: string;
   calculated_date?: string | null;
+  // Emails only: whether it came in or went out.
+  direction?: "received" | "sent" | null;
+  // Other events this record is also filed under.
+  also_in?: EventRef[];
 }
 
 export type ReportKind = "due_date_not_applicable" | "due_date_dismissed" | "wrong_source" | "chat_answer";

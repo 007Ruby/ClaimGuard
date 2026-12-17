@@ -389,3 +389,51 @@ kbd { padding: 0 5px; border: 1px solid var(--rule); border-bottom-width: 2px; b
   .reader { padding: 1rem; }
   .shortcuts { display: none; }
 }
+
+/* Events: cards that say what's next, and how soon. */
+.events-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
+.search-field input { min-width: 14rem; }
+.event-card { box-shadow: var(--shadow-card); border: 0; transition: box-shadow var(--fast) ease-out, transform var(--fast) ease-out; }
+.event-card:hover { box-shadow: var(--shadow-raised); border: 0; }
+.event-card:active { transform: scale(0.99); }
+.event-card h2 { overflow-wrap: anywhere; }
+.event-card-closed { opacity: 0.7; }
+.next-due { font-weight: 550; }
+.next-due-due, .next-due-due .next-due-left { color: var(--due); font-weight: 650; }
+.next-due-soon, .next-due-soon .next-due-left { color: var(--attention); font-weight: 650; }
+.next-due-later .next-due-left { color: var(--ink-soft); font-weight: 400; }
+
+/* Event page: a header that summarises the event, then its records month by month. */
+.event-panel { gap: 18px; padding: 1.5rem; border: 0; box-shadow: var(--shadow-card); }
+.event-header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.event-heading { display: grid; gap: 4px; max-width: 46rem; }
+.event-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.event-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1px; margin: 0; overflow: hidden; border-radius: var(--radius); background: var(--rule); }
+.event-stats > div { padding: 0.6rem 0.8rem; background: var(--paper); }
+.event-stats dt { font-size: 0.75rem; font-weight: 600; color: var(--ink-soft); }
+.event-stats dd { margin: 2px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.event-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.event-add details { display: contents; }
+.event-add details[open] > form { flex-basis: 100%; padding: 12px; border-radius: var(--radius); background: var(--paper); }
+.event-add summary { list-style: none; }
+.event-add summary::-webkit-details-marker { display: none; }
+.event-add details[open] > summary { background: var(--line-tint); border-color: var(--line); }
+.timeline-month { display: grid; gap: 6px; }
+.month-label { position: sticky; top: 0; z-index: 1; padding: 6px 0; font-size: 0.8125rem; font-weight: 650; color: var(--ink-soft); background: linear-gradient(var(--sheet) 70%, transparent); }
+.timeline-item { border: 0; border-radius: var(--radius-control); background: var(--sheet); box-shadow: var(--shadow-card); transition: background-color 400ms, box-shadow 400ms; }
+.timeline-item.highlighted { background: var(--line-tint); box-shadow: 0 0 0 2px var(--line); }
+.timeline-head { grid-template-columns: 7rem minmax(0, 1fr); align-items: baseline; border-radius: var(--radius-control); }
+.timeline-head:hover { background: var(--hover); }
+.timeline-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.kind { flex: none; padding: 0 7px; border-radius: 999px; background: var(--hover); color: var(--ink-soft); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; }
+.kind-received { background: var(--line-tint); color: var(--line-strong); }
+.kind-sent { background: var(--ok-tint); color: var(--ok); }
+.kind-due { background: var(--due-tint); color: var(--due); }
+.kind-action { background: var(--attention-tint); color: var(--attention); }
+.also-in { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 12px 10px calc(7rem + 24px); }
+.also-in .chip { padding-right: 10px; color: var(--ink); text-decoration: none; }
+.also-in .chip:hover { color: var(--line); }
+@media (max-width: 760px) {
+  .event-panel { padding: 1rem; }
+  .also-in { padding-left: 12px; }
+}
