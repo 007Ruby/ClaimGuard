@@ -61,7 +61,9 @@ def _available_provider():
 
 
 def _event_list(project):
-    events = list(Event.objects.filter(project=project, status=Event.Status.OPEN).order_by("-created_at")[:MAX_EVENTS])
+    events = list(
+        Event.objects.filter(project=project, status=Event.Status.OPEN, binned_at__isnull=True).order_by("-created_at")[:MAX_EVENTS]
+    )
     titles = {}
     links = ItemEventLink.objects.filter(event__in=events, unlinked_at__isnull=True).order_by("-item__occurred_at")
     for event_id, title in links.values_list("event_id", "item__title"):

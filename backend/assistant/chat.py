@@ -22,7 +22,7 @@ def ask(user, project, provider, message, thread=None, skill_key=None, event_ids
     skill = get_skill(skill_key)
     if skill_key and skill is None:
         raise ValidationError({"skill": "This skill doesn't exist."})
-    events = list(Event.objects.filter(project=project, pk__in=list(event_ids)))
+    events = list(Event.objects.filter(project=project, pk__in=list(event_ids), binned_at__isnull=True))
     if len(events) != len(set(event_ids)):
         raise ValidationError({"event_ids": "One or more events don't exist in this project."})
     if skill and len(events) > 1:

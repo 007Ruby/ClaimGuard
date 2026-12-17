@@ -164,8 +164,8 @@ def suggest_due_dates(event, provider):
 
 def refresh_due_dates(event_id):
     """Background entry point: suggest due dates if the AI is set up."""
-    event = Event.objects.filter(pk=event_id).first()
-    if event is None:
+    event = Event.objects.filter(pk=event_id, binned_at__isnull=True).first()
+    if event is None:  # Deleted, or moved to the Bin since.
         return
     try:
         provider = get_provider()

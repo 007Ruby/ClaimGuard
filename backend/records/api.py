@@ -2,12 +2,13 @@ import re
 
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework import status as http
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from core.ai import AINotConfigured, AIServiceError, get_provider
 from core.background import run_after_commit
-from projects.access import ProjectAPIView
+from projects.access import ProjectAPIView, can_manage
 from records.due_dates import refresh_due_dates, suggest_due_dates
 from records import selectors, services
 from records.models import AISuggestion, Deadline, Event, Item, ItemEventLink
@@ -47,12 +48,22 @@ class EventListView(ProjectAPIView):
         return Response(EventSerializer(event).data, status=201)
 
 
+def require_manager(view):
+    """Moving things to the Bin and back is for project managers only."""
+    if not can_manage(view.request.user, view.project):
+        raise PermissionDenied("Only project managers can move things to the Bin or restore them.")
+
+
 class EventDetailView(ProjectAPIView):
-    def get_event(self, event_id):
-        return get_object_or_404(Event, pk=event_id, project=self.project)
+    def get_event(self, event_id, include_binned=False):
+        # A binned event can be opened from the Bin, but nothing can be added to it until it's restored.
+        events = Event.objects.filter(project=self.project)
+        if not include_binned:
+            events = events.filter(binned_at__isnull=True)
+        return get_object_or_404(events, pk=event_id)
 
     def get(self, request, project_id, event_id):
-        event = self.get_event(event_id)
+        event = self.get_event(event_id, include_binned=True)
         return Response({
             **EventSerializer(event).data,
             "timeline": selectors.build_timeline(event),
@@ -64,6 +75,18 @@ class EventDetailView(ProjectAPIView):
         serializer.is_valid(raise_exception=True)
         event = services.update_event(request.user, serializer.instance, **serializer.validated_data)
         return Response(EventSerializer(event).data)
+
+    def delete(self, request, project_id, event_id):
+        require_manager(self)
+        services.bin_event(request.user, self.get_event(event_id))
+        return Response(status=http.HTTP_204_NO_CONTENT)
+
+
+class EventRestoreView(EventDetailView):
+    def post(self, request, project_id, event_id):
+        require_manager(self)
+        event = get_object_or_404(Event, pk=event_id, project=self.project, binned_at__isnull=False)
+        return Response(EventSerializer(services.restore_event(request.user, event)).data)
 
 
 class EventActionView(EventDetailView):
@@ -170,6 +193,31 @@ class ItemActionView(ProjectAPIView):
 class ItemDetailView(ItemActionView):
     def get(self, request, project_id, item_id):
         return self.respond(self.get_item(item_id))
+
+    def delete(self, request, project_id, item_id):
+        require_manager(self)
+        try:
+            services.bin_item(request.user, self.get_item(item_id))
+        except services.StillFiled as error:
+            raise ValidationError({"detail": str(error)}) from error
+        return Response(status=http.HTTP_204_NO_CONTENT)
+
+
+class ItemRestoreView(ItemActionView):
+    def post(self, request, project_id, item_id):
+        require_manager(self)
+        item = get_object_or_404(Item, pk=item_id, project=self.project, binned_at__isnull=False)
+        return self.respond(services.restore_item(request.user, item))
+
+
+class BinView(ProjectAPIView):
+    """Everything in the project's Bin, newest first. Any member can look; managers restore."""
+
+    def get(self, request, project_id):
+        return Response({
+            "can_restore": can_manage(request.user, self.project),
+            **selectors.bin_contents(self.project),
+        })
 
 
 class ItemRelevantView(ItemActionView):

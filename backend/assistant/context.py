@@ -107,7 +107,7 @@ class ContextBuilder:
         return "<events>\n" + "\n".join(lines) + "\n</events>"
 
     def _event_records(self, question, attached_event_ids):
-        attached = list(Event.objects.filter(project=self.project, pk__in=list(attached_event_ids)))
+        attached = list(Event.objects.filter(project=self.project, pk__in=list(attached_event_ids), binned_at__isnull=True))
         related = similar_events(self.project, question, self.provider) if self.provider else []
         chosen = {event.pk: event for event in attached + related}
         if not chosen:
@@ -131,7 +131,9 @@ class ContextBuilder:
     def _inbox(self):
         """Items waiting in Action required, so the chatbot can answer about what's still undecided."""
         waiting = (
-            Item.objects.filter(project=self.project, type__in=[Item.Type.EMAIL, Item.Type.MANUAL], not_relevant=False)
+            Item.objects.filter(
+                project=self.project, type__in=[Item.Type.EMAIL, Item.Type.MANUAL], not_relevant=False, binned_at__isnull=True,
+            )
             # A subquery, because excluding on the link table directly also drops items that were never linked.
             .exclude(pk__in=ItemEventLink.objects.filter(unlinked_at__isnull=True).values("item_id"))
             .select_related("email").order_by("-occurred_at")[:MAX_INBOX_ITEMS]
