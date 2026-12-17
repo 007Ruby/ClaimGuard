@@ -49,6 +49,16 @@ class EventCreateSerializer(EventSerializer):
         fields = EventSerializer.Meta.fields + ["suggestion_id"]
 
 
+def _suggested_events(suggestion):
+    """Every event an existing-event suggestion names, main one first, skipping any deleted since."""
+    if suggestion.type != "existing_event":
+        return []
+    ids = suggestion.payload.get("event_ids") or ([str(suggestion.event_id)] if suggestion.event_id else [])
+    titles = dict(Event.objects.filter(pk__in=ids, project_id=suggestion.project_id).values_list("pk", "title"))
+    titles = {str(key): value for key, value in titles.items()}
+    return [{"id": event_id, "title": titles[event_id]} for event_id in ids if event_id in titles]
+
+
 class ItemSerializer(serializers.ModelSerializer):
     occurred_on = serializers.SerializerMethodField()
     event_id = serializers.SerializerMethodField()
@@ -91,6 +101,7 @@ class ItemSerializer(serializers.ModelSerializer):
                     "event_title": suggestion.event.title if suggestion.event else None,
                     "title": suggestion.payload.get("title", ""), "description": suggestion.payload.get("description", ""),
                     "occurred_on": suggestion.payload.get("occurred_on"),
+                    "events": _suggested_events(suggestion),
                 }
         return None
 
