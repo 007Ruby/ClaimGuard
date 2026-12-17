@@ -19,7 +19,7 @@ def events_with_summary(project):
             event=OuterRef("pk"), type=AISuggestion.Type.DUE_DATE, status=AISuggestion.Status.PENDING,
         ).values("event").annotate(n=Count("pk")).values("n")
     )
-    return Event.objects.filter(project=project).annotate(
+    return Event.objects.filter(project=project, binned_at__isnull=True).annotate(
         item_count=Count("item_links", filter=ACTIVE_LINK, distinct=True),
         last_activity=Max("item_links__item__occurred_at", filter=ACTIVE_LINK),
         next_due=Min("deadlines__due_date", filter=OPEN_DEADLINE),
@@ -83,15 +83,26 @@ def deadline_source(deadline):
 PLACEMENT_TYPES = ["existing_event", "new_event", "not_relevant"]
 
 
+def visible_links():
+    """Links to events that aren't in the Bin. A binned event keeps its links, but they don't show elsewhere."""
+    return ItemEventLink.objects.filter(unlinked_at__isnull=True, event__binned_at__isnull=True)
+
+
 def inbox_items(project):
-    active = ItemEventLink.objects.filter(item=OuterRef("pk"), unlinked_at__isnull=True)
+    active = visible_links().filter(item=OuterRef("pk"))
+    # Filed only under binned events: these sit in the Bin with their event, not in the inbox.
+    only_in_bin = (
+        ItemEventLink.objects.filter(unlinked_at__isnull=True, event__binned_at__isnull=False)
+        .exclude(item_id__in=visible_links().values("item_id")).values("item_id")
+    )
     suggestions = (
         AISuggestion.objects.filter(type__in=PLACEMENT_TYPES).exclude(status=AISuggestion.Status.REJECTED)
         .select_related("event").order_by("-created_at")
     )
-    links = ItemEventLink.objects.filter(unlinked_at__isnull=True).select_related("event").order_by("linked_at")
+    links = visible_links().select_related("event").order_by("linked_at")
     return (
-        Item.objects.filter(project=project, type__in=[Item.Type.MANUAL, Item.Type.EMAIL])
+        Item.objects.filter(project=project, type__in=[Item.Type.MANUAL, Item.Type.EMAIL], binned_at__isnull=True)
+        .exclude(pk__in=only_in_bin)
         .select_related("email")
         .prefetch_related(
             Prefetch("suggestions", queryset=suggestions, to_attr="placement_suggestions"),
@@ -120,7 +131,7 @@ def _other_events(event, item_ids):
     """For each record, the other events it's also filed under, so its wider context is one click away."""
     others = {}
     links = (
-        ItemEventLink.objects.filter(item_id__in=item_ids, unlinked_at__isnull=True).exclude(event=event)
+        visible_links().filter(item_id__in=item_ids).exclude(event=event)
         .select_related("event").order_by("linked_at")
     )
     for link in links:
@@ -166,6 +177,33 @@ def build_timeline(event):
     return sorted(entries, key=lambda entry: entry["date"], reverse=True)
 
 
+def bin_contents(project):
+    """Binned events with how many records they hold, and binned items, each newest first."""
+    events = (
+        Event.objects.filter(project=project, binned_at__isnull=False).select_related("binned_by")
+        .annotate(item_count=Count("item_links", filter=Q(item_links__unlinked_at__isnull=True)))
+        .order_by("-binned_at")
+    )
+    items = Item.objects.filter(project=project, binned_at__isnull=False).select_related("binned_by", "email").order_by("-binned_at")
+
+    def who(user):
+        return user.display_name or user.username if user else ""
+
+    return {
+        "events": [
+            {"id": str(e.pk), "title": e.title, "binned_at": e.binned_at, "binned_by": who(e.binned_by), "item_count": e.item_count}
+            for e in events
+        ],
+        "items": [
+            {
+                "id": str(i.pk), "title": i.title, "binned_at": i.binned_at, "binned_by": who(i.binned_by),
+                "kind": "email" if hasattr(i, "email") else i.type, "occurred_on": i.occurred_at.date(),
+            }
+            for i in items
+        ],
+    }
+
+
 def morning_brief(project, today):
     items = inbox_items(project)
     return {
@@ -173,6 +211,7 @@ def morning_brief(project, today):
         "decisions_needed": items.filter(active_event_id__isnull=True, not_relevant=False).count(),
         "due_soon": Deadline.objects.filter(
             event__project=project,
+            event__binned_at__isnull=True,
             status=Deadline.Status.OPEN,
             due_date__range=(today, today + timedelta(days=7)),
         ).count(),
@@ -189,13 +228,13 @@ def calendar_month(project, year, month):
         return days.setdefault(value.isoformat(), {"entries": [], "items": []})
 
     deadlines = Deadline.objects.filter(
-        event__project=project, status=Deadline.Status.OPEN, due_date__range=(first, last)
+        event__project=project, event__binned_at__isnull=True, status=Deadline.Status.OPEN, due_date__range=(first, last)
     )
     for deadline in deadlines:
         day(deadline.due_date)["entries"].append(
             {"id": str(deadline.pk), "kind": "due", "label": f"Due: {deadline.action}", "event_id": str(deadline.event_id)}
         )
-    for event in Event.objects.filter(project=project, occurred_on__range=(first, last)):
+    for event in Event.objects.filter(project=project, binned_at__isnull=True, occurred_on__range=(first, last)):
         day(event.occurred_on)["entries"].append(
             {"id": str(event.pk), "kind": "event", "label": f"Event: {event.title}", "event_id": str(event.pk)}
         )
@@ -204,6 +243,7 @@ def calendar_month(project, year, month):
         item__type=Item.Type.ACTION,
         item__occurred_at__date__range=(first, last),
         unlinked_at__isnull=True,
+        event__binned_at__isnull=True,
     ).annotate(item_title=F("item__title"), occurred_at=F("item__occurred_at"))
     for link in actions:
         day(link.occurred_at.date())["entries"].append(

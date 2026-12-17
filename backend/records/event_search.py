@@ -46,7 +46,7 @@ def similar_events(project, question, provider, limit=3):
     refresh_event_embeddings(project, provider)
     vector = provider.embed([question])[0]
     return list(
-        Event.objects.filter(project=project, embedding__isnull=False)
+        Event.objects.filter(project=project, embedding__isnull=False, binned_at__isnull=True)
         .annotate(distance=CosineDistance("embedding", vector))
         .filter(distance__lt=MAX_DISTANCE)
         .order_by("distance")[:limit]

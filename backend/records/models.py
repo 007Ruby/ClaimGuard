@@ -22,6 +22,9 @@ class Event(ProjectOwnedModel):
     embedding = VectorField(dimensions=EMBEDDING_DIMENSIONS, null=True, blank=True)
     # Hash of the text last embedded, so the vector is only rebuilt when that text changes.
     embedding_source_hash = models.CharField(max_length=64, blank=True)
+    # Set when the event is moved to the Bin: hidden everywhere, but kept with its records until restored.
+    binned_at = models.DateTimeField(null=True, blank=True)
+    binned_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
     def __str__(self):
         return self.title
@@ -43,6 +46,9 @@ class Item(ProjectOwnedModel):
     responds_to = models.ForeignKey("self", null=True, blank=True, on_delete=models.SET_NULL, related_name="responses")
     body = models.TextField(blank=True)
     not_relevant = models.BooleanField(default=False)
+    # Set when an unfiled item is moved to the Bin. Kept, so a synced email isn't imported again.
+    binned_at = models.DateTimeField(null=True, blank=True)
+    binned_by = models.ForeignKey("accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
 
     class Meta:

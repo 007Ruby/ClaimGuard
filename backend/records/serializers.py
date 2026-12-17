@@ -8,8 +8,8 @@ from records.selectors import item_tab
 class EventSerializer(serializers.ModelSerializer):
     class Meta:
         model = Event
-        fields = ["id", "title", "description", "occurred_on", "status"]
-        read_only_fields = ["id"]
+        fields = ["id", "title", "description", "occurred_on", "status", "binned_at"]
+        read_only_fields = ["id", "binned_at"]
 
 
 class EventSummarySerializer(EventSerializer):
@@ -30,7 +30,8 @@ class ProjectEventField(serializers.Field):
 
     def to_internal_value(self, value):
         try:
-            return Event.objects.get(pk=value, project=self.context["project"])
+            # Binned events can't be chosen. Restore one from the Bin first.
+            return Event.objects.get(pk=value, project=self.context["project"], binned_at__isnull=True)
         except (Event.DoesNotExist, ValueError, TypeError, ValidationError) as error:
             raise serializers.ValidationError("This event doesn't exist.") from error
 

@@ -57,6 +57,45 @@ def create_event(actor, project, from_suggestion=None, **fields):
 
 
 @transaction.atomic
+def bin_event(actor, event):
+    """Move an event to the Bin. Its records, links and due dates are kept, ready to restore."""
+    event.binned_at, event.binned_by = timezone.now(), actor
+    event.save(update_fields=["binned_at", "binned_by", "updated_at"])
+    record_audit(actor, "event.binned", event)
+    return event
+
+
+@transaction.atomic
+def restore_event(actor, event):
+    event.binned_at, event.binned_by = None, None
+    event.save(update_fields=["binned_at", "binned_by", "updated_at"])
+    record_audit(actor, "event.restored", event)
+    return event
+
+
+class StillFiled(ValueError):
+    """Only unfiled items go to the Bin. A filed item is removed from its events first."""
+
+
+@transaction.atomic
+def bin_item(actor, item):
+    if item.event_links.filter(unlinked_at__isnull=True).exists():
+        raise StillFiled("Remove it from its events first, then move it to the Bin.")
+    item.binned_at, item.binned_by = timezone.now(), actor
+    item.save(update_fields=["binned_at", "binned_by", "updated_at"])
+    record_audit(actor, "item.binned", item)
+    return item
+
+
+@transaction.atomic
+def restore_item(actor, item):
+    item.binned_at, item.binned_by = None, None
+    item.save(update_fields=["binned_at", "binned_by", "updated_at"])
+    record_audit(actor, "item.restored", item)
+    return item
+
+
+@transaction.atomic
 def update_event(actor, event, **fields):
     changes = _apply(event, fields)
     event.save()
