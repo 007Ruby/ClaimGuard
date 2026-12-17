@@ -116,6 +116,31 @@ export interface StaffReportDetail extends StaffReport {
 export interface EventDetail extends Omit<EventSummary, "item_count" | "last_activity" | "next_due"> {
   timeline: TimelineEntry[];
   suggested_due_dates?: DueDateSource[];
+  // Set while the event is in the Bin: it can be read, but nothing can be added until it's restored.
+  binned_at?: string | null;
+}
+
+export interface BinnedEvent {
+  id: string;
+  title: string;
+  binned_at: string;
+  binned_by: string;
+  item_count: number;
+}
+
+export interface BinnedItem {
+  id: string;
+  title: string;
+  binned_at: string;
+  binned_by: string;
+  kind: string;
+  occurred_on: string;
+}
+
+export interface BinContents {
+  can_restore: boolean;
+  events: BinnedEvent[];
+  items: BinnedItem[];
 }
 
 export type InboxTab = "action" | "filed" | "not_relevant" | "you";

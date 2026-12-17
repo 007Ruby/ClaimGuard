@@ -1,6 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
-import type { DueDateSource, MyReport, StaffReport, StaffReportDetail, Brief, CalendarMonth, ChatThreadDetail, ChatThreadSummary, ContractPartText, ContractSummary, EventDetail, Forwarding, Skill, EventSummary, Item, Member, Note, Project } from "./types";
+import type {
+  BinContents,
+  Brief,
+  CalendarMonth,
+  ChatThreadDetail,
+  ChatThreadSummary,
+  ContractPartText,
+  ContractSummary,
+  DueDateSource,
+  EventDetail,
+  EventSummary,
+  Forwarding,
+  Item,
+  Member,
+  MyReport,
+  Note,
+  Project,
+  Skill,
+  StaffReport,
+  StaffReportDetail,
+} from "./types";
 
 export const projectPath = (projectId: string, suffix = "") => `/api/projects/${projectId}/${suffix}`;
 
@@ -16,6 +36,7 @@ export const useMembers = (projectId: string) => useProjectQuery<Member[]>(proje
 export const useEvents = (projectId: string, enabled = true) => useProjectQuery<EventSummary[]>(projectId, "events/", enabled);
 export const useEvent = (projectId: string, eventId: string) => useProjectQuery<EventDetail>(projectId, `events/${eventId}/`);
 export const useItems = (projectId: string) => useProjectQuery<Item[]>(projectId, "items/");
+export const useBin = (projectId: string) => useProjectQuery<BinContents>(projectId, "bin/");
 export function useItem(projectId: string, itemId: string | null) {
   return useQuery({
     queryKey: [...scope(projectId), `items/${itemId}/`],

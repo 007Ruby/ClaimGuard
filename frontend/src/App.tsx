@@ -12,6 +12,7 @@ import { ReviewPage } from "./pages/ReviewPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { SignInPage } from "./pages/SignInPage";
 import { SignUpPage } from "./pages/SignUpPage";
+import { BinPage } from "./pages/BinPage";
 
 export function App() {
   return (
@@ -28,6 +29,7 @@ export function App() {
           <Route path="chatbot" element={<ChatbotPage />} />
           <Route path="contract" element={<ContractPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="bin" element={<BinPage />} />
           <Route path="review" element={<ReviewPage />} />
           <Route path="*" element={<p>This page doesn't exist. Use the menu to go back to your work.</p>} />
         </Route>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { projectPath, useEvent, useProjectMutation } from "../api/queries";
 import type { DueDateSource, TimelineEntry } from "../api/types";
 import { useProject } from "../app/ProjectContext";
@@ -7,6 +7,8 @@ import { Failed, Loading } from "../app/Status";
 import { formatDate, monthLabel, timeLeft, toIso } from "../data/dates";
 import { Breadcrumbs } from "../app/Breadcrumbs";
 import { LoadingButton } from "../app/LoadingButton";
+import { HoldButton } from "../app/HoldButton";
+import { useToast } from "../app/Toast";
 import { sendJson } from "../lib/api";
 import { EscalateTick, sendReport } from "./reports/ReportForm";
 import { SourceDetails } from "./sources/SourceDetails";
@@ -281,6 +283,10 @@ export function EventDetailPage() {
   const setStatus = useProjectMutation(project.id, (status: "open" | "closed") =>
     sendJson(projectPath(project.id, `events/${eventId}/`), "PATCH", { status }),
   );
+  const navigate = useNavigate();
+  const toast = useToast();
+  const moveToBin = useProjectMutation(project.id, () => sendJson(projectPath(project.id, `events/${eventId}/`), "DELETE"));
+  const restore = useProjectMutation(project.id, () => sendJson(projectPath(project.id, `events/${eventId}/restore/`), "POST"));
   const loaded = query.isSuccess;
 
   const reveal = (id: string) => {
@@ -313,6 +319,7 @@ export function EventDetailPage() {
     });
 
   const records = event.timeline.filter((entry) => entry.kind !== "deadline");
+  const binned = Boolean(event.binned_at);
   const openDue = event.timeline.filter((entry) => entry.kind === "deadline" && entry.status === "open");
   const nextDue = openDue.map((entry) => entry.date).sort()[0];
 
@@ -351,7 +358,7 @@ export function EventDetailPage() {
               </p>
             )}
             {entry.body && <p className="prewrap">{entry.body}</p>}
-            {isDue && <DeadlineActions entry={entry} />}
+            {isDue && !binned && <DeadlineActions entry={entry} />}
           </div>
         )}
       </li>
@@ -360,19 +367,47 @@ export function EventDetailPage() {
 
   return (
     <>
-      <Breadcrumbs trail={[{ label: "Events", to: "/events" }, { label: event.title }]} />
+      <Breadcrumbs trail={[binned ? { label: "Bin", to: "/bin" } : { label: "Events", to: "/events" }, { label: event.title }]} />
       <section className="event-panel" aria-label={event.title}>
+        {binned && (
+          <div className="bin-banner" role="note">
+            <p>This event is in the Bin. Its records are kept, but nothing can be added until it's restored.</p>
+            {project.can_manage && (
+              <LoadingButton type="button" pending={restore.isPending} onClick={() => restore.mutate(undefined, { onSuccess: () => toast({ message: `Restored “${event.title}”.` }) })}>
+                Restore
+              </LoadingButton>
+            )}
+          </div>
+        )}
+        {(moveToBin.error ?? restore.error) && <Failed error={moveToBin.error ?? restore.error} />}
         <header className="event-header">
           <div className="event-heading">
             <h1>{event.title}</h1>
             <p className="quiet">{event.description || "No description yet."}</p>
           </div>
-          <div className="event-actions">
-            <DueDateCheck eventId={event.id} />
-            <button type="button" className="btn" onClick={() => setStatus.mutate(event.status === "open" ? "closed" : "open")}>
-              {event.status === "open" ? "Close event" : "Reopen event"}
-            </button>
-          </div>
+          {!binned && (
+            <div className="event-actions">
+              <DueDateCheck eventId={event.id} />
+              <button type="button" className="btn" onClick={() => setStatus.mutate(event.status === "open" ? "closed" : "open")}>
+                {event.status === "open" ? "Close event" : "Reopen event"}
+              </button>
+              {project.can_manage && (
+                <HoldButton
+                  label="move this event to the Bin"
+                  onConfirm={() =>
+                    moveToBin.mutate(undefined, {
+                      onSuccess: () => {
+                        toast({ message: `Moved “${event.title}” to the Bin.`, onAction: () => restore.mutate(undefined) });
+                        navigate("/events");
+                      },
+                    })
+                  }
+                >
+                  Move to Bin
+                </HoldButton>
+              )}
+            </div>
+          )}
         </header>
         <dl className="event-stats">
           <div><dt>Status</dt><dd>{event.status === "open" ? "Open" : "Closed"}</dd></div>
@@ -383,13 +418,13 @@ export function EventDetailPage() {
             <dd>{nextDue ? <>{formatDate(nextDue)} <span className={`small next-due-${timeLeft(nextDue).urgency}`}>{timeLeft(nextDue).text}</span></> : "None"}</dd>
           </div>
         </dl>
-        {(event.suggested_due_dates ?? []).length > 0 && (
+        {!binned && (event.suggested_due_dates ?? []).length > 0 && (
           <section className="stack" aria-label="Suggested due dates" id="suggested-due-dates">
             <h2>Suggested due dates</h2>
             {event.suggested_due_dates!.map((suggestion) => <SuggestedDueDate key={suggestion.id} suggestion={suggestion} />)}
           </section>
         )}
-        <div className="event-add">
+        {!binned && <div className="event-add">
           <details>
             <summary className="btn">Record an action</summary>
             <AddActionForm eventId={event.id} />
@@ -398,7 +433,7 @@ export function EventDetailPage() {
             <summary className="btn">Add a due date</summary>
             <AddDeadlineForm eventId={event.id} records={records} />
           </details>
-        </div>
+        </div>}
         {event.timeline.length === 0 && <p className="quiet">Nothing is linked yet. Link a record from the Inbox, or record an action above.</p>}
         {byMonth(event.timeline).map((month) => (
           <section key={month.label} className="timeline-month" aria-label={month.label}>
