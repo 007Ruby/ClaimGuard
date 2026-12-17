@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
-import { useProjects } from "../api/queries";
+import { useBrief, useEvents, useProjects } from "../api/queries";
+import type { Project } from "../api/types";
 import { useSession, useSignOut } from "../auth/session";
 import { PRODUCT_NAME } from "../brand";
 import { CreateProjectPage } from "../pages/CreateProjectPage";
@@ -35,6 +36,23 @@ function EnvelopeIcon() {
   );
 }
 
+/** What's waiting behind each page: emails to sort, and suggested due dates to review. */
+function useWaiting(project: Project | undefined) {
+  // With no project yet, nothing is looked up and no counts show.
+  const brief = useBrief(project?.id ?? "", project !== undefined);
+  const events = useEvents(project?.id ?? "", project !== undefined);
+  if (!project) return { toSort: 0, toReview: 0 };
+  return {
+    toSort: brief.data?.decisions_needed ?? 0,
+    toReview: (events.data ?? []).reduce((sum, event) => sum + (event.suggested_due_date_count ?? 0), 0),
+  };
+}
+
+function Count({ value, label, attention = false }: { value: number; label: string; attention?: boolean }) {
+  if (value <= 0) return null;
+  return <span className={attention ? "nav-count nav-count-attention" : "nav-count"} title={label}>{value}</span>;
+}
+
 export function AppShell() {
   const session = useSession();
   const signOut = useSignOut();
@@ -44,6 +62,7 @@ export function AppShell() {
   // An administrator also lists projects they aren't in, but records need membership.
   const memberProjects = projects.data?.filter((project) => project.my_role !== null) ?? [];
   const project = memberProjects.find((candidate) => candidate.id === selectedId) ?? memberProjects[0];
+  const waiting = useWaiting(project);
 
   let content = <Loading />;
   if (projects.isError) content = <Failed error={projects.error} />;
@@ -75,8 +94,8 @@ export function AppShell() {
           </label>
         )}
         <nav className="nav" aria-label="Main">
-          <NavLink to="/" end><EnvelopeIcon /> Inbox</NavLink>
-          <NavLink to="/events">Events</NavLink>
+          <NavLink to="/" end><EnvelopeIcon /> Inbox<Count value={waiting.toSort} label="emails to sort" /></NavLink>
+          <NavLink to="/events">Events<Count value={waiting.toReview} label="suggested due dates to review" attention /></NavLink>
           <NavLink to="/calendar">Calendar</NavLink>
           <NavLink to="/chatbot">Chatbot</NavLink>
           <NavLink to="/contract">Contract</NavLink>

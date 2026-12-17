@@ -9,7 +9,8 @@ SHELL = Path(__file__).resolve().parents[2] / "frontend" / "src" / "app" / "AppS
 
 
 def test_every_menu_page_is_described():
-    labels = re.findall(r"<NavLink[^>]*>(?:<\w+ />)?\s*([A-Z]\w+)</NavLink>", SHELL.read_text())
+    # A menu item may carry an icon before its label and a count after it.
+    labels = re.findall(r"<NavLink[^>]*>(?:<\w+ />)?\s*([A-Z]\w+)(?:<Count[^>]*/>)?</NavLink>", SHELL.read_text())
     # Staff pages aren't for customers, so the chatbot doesn't describe them.
     labels = [label for label in labels if label not in STAFF_ONLY]
     assert len(labels) == 6
