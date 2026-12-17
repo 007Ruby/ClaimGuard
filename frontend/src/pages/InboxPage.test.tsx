@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Item } from "../api/types";
@@ -21,13 +21,14 @@ function setup(items: Item[], extra: Record<string, unknown> = {}) {
   });
 }
 
+const reader = () => screen.getByRole("region", { name: "Open item" });
+
 afterEach(() => vi.unstubAllGlobals());
 
 test("shows the brief from the server", async () => {
   setup([]);
   renderInProject(<InboxPage />);
-  expect(await screen.findByText("2 new today")).toBeInTheDocument();
-  expect(screen.getByText("Event decisions needed: 3")).toBeInTheDocument();
+  expect(await screen.findByText("3 to sort · 2 new today · 1 due in the next 7 days")).toBeInTheDocument();
 });
 
 test("tabs filter items by the server's tab", async () => {
@@ -39,39 +40,39 @@ test("tabs filter items by the server's tab", async () => {
   expect(screen.getByRole("button", { name: /Record b/ })).toBeInTheDocument();
 });
 
-test("choosing an event files nothing until Save is selected", async () => {
+test("ticking an event files nothing until File is selected", async () => {
   const api = setup([item("a", "action")], { [`POST ${P}/items/a/link/`]: {} });
   renderInProject(<InboxPage />);
   await userEvent.click(await screen.findByRole("button", { name: /Record a/ }));
-  await userEvent.selectOptions(screen.getByLabelText("Event"), "Drawings delay");
+  await userEvent.click(within(reader()).getByRole("checkbox", { name: "Drawings delay" }));
   expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([]);
-  await userEvent.click(screen.getByRole("button", { name: "Save" }));
-  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_id: "e1" }]);
+  await userEvent.click(within(reader()).getByRole("button", { name: "File" }));
+  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e1"] }]);
 });
 
 test("a new event is made on its own page for this item", async () => {
   setup([item("a", "action")]);
   renderInProject(<InboxPage />);
   await userEvent.click(await screen.findByRole("button", { name: /Record a/ }));
-  expect(screen.getByRole("link", { name: "New event" })).toHaveAttribute("href", "/events/new?item=a");
+  expect(within(reader()).getByRole("link", { name: "New event" })).toHaveAttribute("href", "/events/new?item=a");
 });
 
-test("a suggested event is preselected and saved with one click", async () => {
+test("a suggested event is ticked and filed with one click", async () => {
   const suggestion = { id: "s1", type: "existing_event" as const, reason: "Same drawings.", event_id: "e1", event_title: "Drawings delay", title: "", description: "", occurred_on: null };
   const api = setup([item("a", "action", { suggestion })], { [`POST ${P}/items/a/link/`]: {} });
   renderInProject(<InboxPage />);
   await userEvent.click(await screen.findByRole("button", { name: /Suggested: Drawings delay/ }));
   expect(screen.getByText("Same drawings.")).toBeInTheDocument();
-  expect(screen.getByLabelText("Event")).toHaveValue("e1");
-  await userEvent.click(screen.getByRole("button", { name: "Save" }));
-  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_id: "e1" }]);
+  expect(within(reader()).getByRole("checkbox", { name: /Drawings delay/ })).toBeChecked();
+  await userEvent.click(within(reader()).getByRole("button", { name: "File" }));
+  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e1"] }]);
 });
 
-test("after saving, the filing is confirmed and the next item opens", async () => {
+test("after filing, a toast confirms it and the next item opens", async () => {
   let linked = false;
   const b = item("b", "action");
   setup([], {
-    // After the save, the server returns the item in Filed, which removes its card from Action required.
+    // After the save, the server returns the item in Filed, which removes it from Action required.
     [`GET ${P}/items/`]: () => (linked ? [item("a", "filed", { event_id: "e1", event_title: "Drawings delay" }), b] : [item("a", "action"), b]),
     [`POST ${P}/items/a/link/`]: () => {
       linked = true;
@@ -80,10 +81,10 @@ test("after saving, the filing is confirmed and the next item opens", async () =
   });
   renderInProject(<InboxPage />, "/?item=a");
   await screen.findByText("Body a");
-  await userEvent.selectOptions(screen.getByLabelText("Event"), "Drawings delay");
-  await userEvent.click(screen.getByRole("button", { name: "Save" }));
-  expect(await screen.findByText("Filed “Record a” under “Drawings delay”.")).toBeInTheDocument();
-  expect(screen.getByText("Body b")).toBeInTheDocument();
+  await userEvent.click(within(reader()).getByRole("checkbox", { name: "Drawings delay" }));
+  await userEvent.click(within(reader()).getByRole("button", { name: "File" }));
+  expect(await screen.findByText("Filed under Drawings delay.")).toBeInTheDocument();
+  expect(await screen.findByText("Body b")).toBeInTheDocument();
   expect(screen.getByRole("tab", { name: /Action required/ })).toHaveAttribute("aria-selected", "true");
 });
 
@@ -93,17 +94,17 @@ test("a suggested new event links to its prefilled form", async () => {
   renderInProject(<InboxPage />);
   await userEvent.click(await screen.findByRole("button", { name: /Suggested new event/ }));
   expect(screen.getByText("Groundwater at Building D")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Review suggested event" })).toHaveAttribute("href", "/events/new?item=a");
-  expect(screen.getByLabelText("Event")).toHaveValue("");
+  expect(within(reader()).getByRole("link", { name: "Review suggested event" })).toHaveAttribute("href", "/events/new?item=a");
+  expect(within(reader()).queryByRole("checkbox", { checked: true })).not.toBeInTheDocument();
 });
 
-test("returning from a new event preselects it, ready to save", async () => {
+test("returning from a new event ticks it, ready to file", async () => {
   const api = setup([item("a", "action")], { [`POST ${P}/items/a/link/`]: {} });
   renderInProject(<InboxPage />, "/?item=a&event=e2");
-  expect(await screen.findByRole("status")).toHaveTextContent("Event created. Select Save");
-  expect(screen.getByLabelText("Event")).toHaveValue("e2");
-  await userEvent.click(screen.getByRole("button", { name: "Save" }));
-  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_id: "e2" }]);
+  expect(await screen.findByText(/Event created and ticked below/)).toBeInTheDocument();
+  expect(within(reader()).getByRole("checkbox", { name: "Crane breakdown" })).toBeChecked();
+  await userEvent.click(within(reader()).getByRole("button", { name: "File" }));
+  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e2"] }]);
 });
 
 test("an email the AI filed as not relevant shows why and can be moved back", async () => {
@@ -119,9 +120,11 @@ test("emails show who sent them, to whom, and their attachments", async () => {
   const email = { direction: "received" as const, from: "Omar <o@engineer.example>", to: ["commercial@buildco.example"], cc: [], attachments: ["IPC-6.pdf"] };
   setup([item("a", "action", { type: "email", email })], {});
   renderInProject(<InboxPage />, "/?item=a");
-  expect(await screen.findByText("Received from Omar <o@engineer.example> to commercial@buildco.example")).toBeInTheDocument();
-  expect(screen.getByText("Attachments: IPC-6.pdf")).toBeInTheDocument();
+  expect(await screen.findByText(/^Received from Omar <o@engineer.example> to commercial@buildco.example/)).toBeInTheDocument();
+  expect(within(reader()).getByText("IPC-6.pdf")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /Omar/ })).toBeInTheDocument();
 });
+
 test("marking not relevant calls the API", async () => {
   const api = setup([item("a", "action")], { [`POST ${P}/items/a/not-relevant/`]: {} });
   renderInProject(<InboxPage />);
@@ -133,7 +136,7 @@ test("marking not relevant calls the API", async () => {
 test("adding a record sends its details", async () => {
   const api = setup([], { [`POST ${P}/items/`]: {} });
   renderInProject(<InboxPage />);
-  await userEvent.click(await screen.findByText("Add a manual record"));
+  await userEvent.click(await screen.findByRole("button", { name: "Add a record" }));
   await userEvent.type(screen.getByLabelText("Title"), "Site note");
   await userEvent.click(screen.getByRole("button", { name: "Add record" }));
   expect(api.sent(`POST ${P}/items/`)[0]).toMatchObject({ title: "Site note" });

@@ -22,6 +22,8 @@ function setup(items: Item[], routes: Record<string, unknown> = {}) {
   });
 }
 
+const reader = () => screen.getByRole("region", { name: "Open item" });
+
 afterEach(() => vi.unstubAllGlobals());
 
 test("the You tab counts and lists the emails you sent", async () => {
@@ -32,24 +34,28 @@ test("the You tab counts and lists the emails you sent", async () => {
   await userEvent.click(tab);
   expect(screen.getByRole("button", { name: /Sent a/ })).toHaveTextContent("No event yet");
   expect(screen.getByRole("button", { name: /Sent b/ })).toHaveTextContent("Groundwater");
+  expect(screen.getByRole("button", { name: /Sent a/ })).toHaveTextContent("To o@engineer.example");
 });
 
-test("your email's suggested event is preselected and saved like any other", async () => {
+test("your email's suggested event is ticked and filed like any other", async () => {
   const suggestion = { id: "s1", type: "existing_event" as const, reason: "It replies to their letter.", event_id: "e1", event_title: "Groundwater", title: "", description: "", occurred_on: null };
   const api = setup([sent("a", { suggestion })], { [`POST ${P}/items/a/link/`]: {} });
   renderInProject(<InboxPage />, "/?item=a");
   expect(await screen.findByText("It replies to their letter.")).toBeInTheDocument();
-  await userEvent.click(screen.getByRole("button", { name: "Save" }));
-  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_id: "e1" }]);
+  await userEvent.click(within(reader()).getByRole("button", { name: "File" }));
+  expect(api.sent(`POST ${P}/items/a/link/`)).toEqual([{ event_ids: ["e1"] }]);
 });
 
 test("a filed email of yours can be removed from its event or set aside", async () => {
-  const api = setup([sent("a", { event_id: "e1", event_title: "Groundwater" })], { [`POST ${P}/items/a/unlink/`]: {}, [`POST ${P}/items/a/not-relevant/`]: {} });
+  const api = setup(
+    [sent("a", { event_id: "e1", event_title: "Groundwater", events: [{ id: "e1", title: "Groundwater" }] })],
+    { [`POST ${P}/items/a/unlink/`]: {}, [`POST ${P}/items/a/not-relevant/`]: {} },
+  );
   renderInProject(<InboxPage />, "/?item=a");
-  const card = (await screen.findByText("Body a")).closest("article")!;
-  await userEvent.click(within(card).getByRole("button", { name: "Remove from event" }));
-  await userEvent.click(within(card).getByRole("button", { name: "Mark not relevant" }));
-  expect(api.sent(`POST ${P}/items/a/unlink/`)).toHaveLength(1);
+  await screen.findByText("Body a");
+  await userEvent.click(within(reader()).getByRole("button", { name: "Remove from Groundwater" }));
+  await userEvent.click(within(reader()).getByRole("button", { name: "Mark not relevant" }));
+  expect(api.sent(`POST ${P}/items/a/unlink/`)).toEqual([{ event_id: "e1" }]);
   expect(api.sent(`POST ${P}/items/a/not-relevant/`)).toHaveLength(1);
 });
 

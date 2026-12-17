@@ -1,55 +1,139 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState, type MutableRefObject } from "react";
 import { Link } from "react-router-dom";
 import { projectPath, useProjectMutation } from "../../api/queries";
-import type { EventSummary, Item, Suggestion } from "../../api/types";
+import type { EventRef, EventSummary, Item, Suggestion } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
+import { useToast } from "../../app/Toast";
 import { sendJson } from "../../lib/api";
+
+// With more events than this, a search box helps find the right ones.
+const SEARCH_FROM = 8;
+
+/** Keyboard shortcuts call into the open item through these. Each is set only while it can run. */
+export interface PlacementCommands {
+  file?: (() => void) | undefined;
+  notRelevant?: (() => void) | undefined;
+}
+
+export function filedEvents(item: Item): EventRef[] {
+  if (item.events) return item.events;
+  return item.event_id ? [{ id: item.event_id, title: item.event_title ?? "" }] : [];
+}
+
+export function suggestedEvents(suggestion: Suggestion | null): EventRef[] {
+  if (suggestion?.type !== "existing_event") return [];
+  if (suggestion.events?.length) return suggestion.events;
+  return suggestion.event_id ? [{ id: suggestion.event_id, title: suggestion.event_title ?? "" }] : [];
+}
+
+const names = (events: EventRef[]) =>
+  events.length <= 2 ? events.map((event) => event.title).join(" and ") : `${events[0]!.title} and ${events.length - 1} more`;
 
 function useItemActions(projectId: string) {
   const path = (itemId: string, action: string) => projectPath(projectId, `items/${itemId}/${action}/`);
   return {
-    link: useProjectMutation(projectId, ({ itemId, eventId }: { itemId: string; eventId: string }) =>
-      sendJson(path(itemId, "link"), "POST", { event_id: eventId }),
+    file: useProjectMutation(projectId, ({ itemId, eventIds }: { itemId: string; eventIds: string[] }) =>
+      sendJson(path(itemId, "link"), "POST", { event_ids: eventIds }),
     ),
-    unlink: useProjectMutation(projectId, (itemId: string) => sendJson(path(itemId, "unlink"), "POST")),
+    unlink: useProjectMutation(projectId, ({ itemId, eventId }: { itemId: string; eventId?: string }) =>
+      sendJson(path(itemId, "unlink"), "POST", eventId ? { event_id: eventId } : {}),
+    ),
     notRelevant: useProjectMutation(projectId, (itemId: string) => sendJson(path(itemId, "not-relevant"), "POST")),
     relevant: useProjectMutation(projectId, (itemId: string) => sendJson(path(itemId, "relevant"), "POST")),
   };
 }
 
 function SuggestionNote({ suggestion }: { suggestion: Suggestion }) {
+  const events = suggestedEvents(suggestion);
   return (
-    <p className="suggestion">
+    <div className="suggestion">
       {suggestion.type === "existing_event" ? (
-        <>Suggested event: <strong>{suggestion.event_title}</strong>. It's selected below, so select Save to confirm or choose another.</>
+        <p>
+          Suggested: {events.map((event, index) => (
+            <span key={event.id}>{index > 0 && " + "}<strong>{event.title}</strong></span>
+          ))}. {events.length > 1 ? "They're" : "It's"} ticked below.
+        </p>
       ) : (
-        <>No existing event fits. Suggested new event: <strong>{suggestion.title}</strong>.</>
-      )}{" "}
-      <span className="quiet">{suggestion.reason}</span>
-    </p>
+        <p>No existing event fits. Suggested new event: <strong>{suggestion.title}</strong>.</p>
+      )}
+      <p className="quiet small">{suggestion.reason}</p>
+    </div>
   );
 }
 
-/** Where an item belongs. The AI's suggestion is preselected, but nothing changes until the person saves. */
-export function ItemPlacement(props: { item: Item; events: EventSummary[]; presetEventId: string | null; onFiled: (eventTitle: string) => void }) {
-  const { item, events, presetEventId, onFiled } = props;
+/** Where an item belongs. The AI's events are ticked, but nothing changes until the person files it. */
+export function ItemPlacement(props: {
+  item: Item;
+  events: EventSummary[];
+  presetEventId: string | null;
+  onDone: () => void;
+  commands?: MutableRefObject<PlacementCommands>;
+}) {
+  const { item, events, presetEventId, onDone, commands } = props;
   const project = useProject();
   const actions = useItemActions(project.id);
-  const suggested = item.suggestion?.type === "existing_event" ? item.suggestion.event_id : null;
-  const [choice, setChoice] = useState(presetEventId ?? item.event_id ?? suggested ?? "");
+  const toast = useToast();
+  const filed = filedEvents(item);
+  const suggested = suggestedEvents(item.suggestion);
+  const unfiled = filed.length === 0;
+  const justCreated = presetEventId !== null && !filed.some((event) => event.id === presetEventId);
+  const [ticked, setTicked] = useState<string[]>(() => {
+    if (presetEventId) return [...new Set([presetEventId, ...filed.map((event) => event.id)])];
+    return (unfiled ? suggested : filed).map((event) => event.id);
+  });
+  const [query, setQuery] = useState("");
   const failure = Object.values(actions).find((action) => action.isError);
-  const justCreated = presetEventId !== null && presetEventId !== item.event_id;
-  const unfiled = !item.event_id;
-  // When a new event is suggested, reviewing it is the next step, so it's the highlighted button.
-  const suggestsNewEvent = unfiled && item.suggestion?.type === "new_event" && !justCreated;
   const yours = item.tab === "you";
+  const setAside = item.tab === "not_relevant" || (yours && Boolean(item.not_relevant));
+  const suggestsNewEvent = unfiled && item.suggestion?.type === "new_event" && !justCreated;
 
-  if (item.tab === "not_relevant" || (yours && item.not_relevant)) {
+  // Open events, plus any closed one the item is already filed under.
+  const choices = useMemo(
+    () => events.filter((event) => event.status !== "closed" || filed.some((f) => f.id === event.id)),
+    [events, filed],
+  );
+  const shown = choices.filter((event) => event.title.toLowerCase().includes(query.trim().toLowerCase()));
+  const unchanged = ticked.length === filed.length && ticked.every((id) => filed.some((event) => event.id === id));
+  const canFile = ticked.length > 0 && !unchanged && !actions.file.isPending;
+  const previous = filed.map((event) => event.id);
+
+  // Put things back as they were before this change.
+  const restore = () =>
+    previous.length > 0
+      ? actions.file.mutate({ itemId: item.id, eventIds: previous })
+      : actions.unlink.mutate({ itemId: item.id });
+
+  const file = () => {
+    const chosen = choices.filter((event) => ticked.includes(event.id));
+    actions.file.mutateAsync({ itemId: item.id, eventIds: ticked }).then(() => {
+      toast({ message: `Filed under ${names(chosen)}.`, onAction: restore });
+      onDone();
+    }, () => undefined);
+  };
+  const setItemAside = () => {
+    actions.notRelevant.mutateAsync(item.id).then(() => {
+      toast({
+        message: `Marked “${item.title}” not relevant.`,
+        onAction: () => (previous.length > 0 ? restore() : actions.relevant.mutate(item.id)),
+      });
+      onDone();
+    }, () => undefined);
+  };
+
+  useEffect(() => {
+    if (!commands) return;
+    commands.current = setAside ? {} : { file: canFile ? file : undefined, notRelevant: setItemAside };
+    return () => {
+      commands.current = {};
+    };
+  });
+
+  if (setAside) {
     return (
-      <div className="stack">
+      <div className="placement">
         {item.suggestion?.type === "not_relevant" && (
-          <p className="suggestion">Filed here by the AI. <span className="quiet">{item.suggestion.reason}</span></p>
+          <div className="suggestion"><p>Filed here by the AI.</p><p className="quiet small">{item.suggestion.reason}</p></div>
         )}
         {failure && <Failed error={failure.error} />}
         <div>
@@ -62,35 +146,62 @@ export function ItemPlacement(props: { item: Item; events: EventSummary[]; prese
   }
 
   return (
-    <div className="stack">
-      {justCreated && <p className="notice-ok" role="status">Event created. Select Save to file this item under it.</p>}
+    <div className="placement">
+      {justCreated && <p className="notice-ok" role="status">Event created and ticked below. Select File to save.</p>}
       {!justCreated && unfiled && item.suggestion && <SuggestionNote suggestion={item.suggestion} />}
       {failure && <Failed error={failure.error} />}
+      {!unfiled && (
+        <div className="filed-under">
+          <span className="quiet small">Filed under</span>
+          {filed.map((event) => (
+            <span key={event.id} className="chip">
+              <Link to={`/events/${event.id}`}>{event.title}</Link>
+              <button
+                type="button"
+                aria-label={`Remove from ${event.title}`}
+                onClick={() =>
+                  actions.unlink.mutateAsync({ itemId: item.id, eventId: event.id }).then(() => {
+                    setTicked((ids) => ids.filter((id) => id !== event.id));
+                    toast({ message: `Removed from ${event.title}.`, onAction: restore });
+                  }, () => undefined)
+                }
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      <fieldset className="event-picker">
+        <legend>File under</legend>
+        {choices.length > SEARCH_FROM && (
+          <input className="event-search" type="search" placeholder="Find an event" aria-label="Find an event" value={query} onChange={(event) => setQuery(event.target.value)} />
+        )}
+        {choices.length === 0 && <p className="quiet small">No events yet. Create one for this item.</p>}
+        <div className="event-options">
+          {shown.map((event) => (
+            <label key={event.id} className="event-option">
+              <input
+                type="checkbox"
+                checked={ticked.includes(event.id)}
+                onChange={(change) =>
+                  setTicked((ids) => (change.target.checked ? [...ids, event.id] : ids.filter((id) => id !== event.id)))
+                }
+              />
+              <span>{event.title}</span>
+              {suggested.some((s) => s.id === event.id) && unfiled && <span className="tag tag-suggested">Suggested</span>}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div className="row">
-        <label className="field">
-          Event
-          <select value={choice} onChange={(event) => setChoice(event.target.value)}>
-            <option value="">Choose an event</option>
-            {events.map((event) => <option key={event.id} value={event.id}>{event.title}</option>)}
-          </select>
-        </label>
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={!choice || choice === item.event_id || actions.link.isPending}
-          onClick={() => {
-            const title = events.find((event) => event.id === choice)?.title ?? "the event";
-            // Saving moves the card to Filed, which unmounts it, so the inbox is told once the save resolves.
-            actions.link.mutateAsync({ itemId: item.id, eventId: choice }).then(() => onFiled(title), () => undefined);
-          }}
-        >
-          Save
+        <button type="button" className="btn btn-primary" disabled={!canFile} onClick={file}>
+          {ticked.length > 1 ? `File under ${ticked.length} events` : "File"}
         </button>
         <Link className={suggestsNewEvent ? "btn btn-primary" : "btn"} to={`/events/new?item=${item.id}`}>
           {suggestsNewEvent ? "Review suggested event" : "New event"}
         </Link>
-        {!unfiled && <button type="button" className="btn" onClick={() => actions.unlink.mutate(item.id)}>Remove from event</button>}
-        <button type="button" className="btn" onClick={() => actions.notRelevant.mutate(item.id)}>Mark not relevant</button>
+        <button type="button" className="btn btn-quiet" onClick={setItemAside}>Mark not relevant</button>
       </div>
     </div>
   );

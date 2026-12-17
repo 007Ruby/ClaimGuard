@@ -12,18 +12,25 @@ The menu
   dates wait for review.
 
 Inbox
-- Every email and manual record for the project, in three tabs. Action required holds items that need a decision.
-  Filed holds items linked to an event. Not relevant holds items set aside as noise.
-- Select an item to see its sender, recipients, attachments and text.
-- The morning brief at the top counts items received today, items waiting for an event, and due dates in the next 7 days.
-- "Add a manual record" records something that wasn't an email, such as a phone call or a site observation.
+- Every email and manual record for the project, in four tabs. Action required holds items that need a decision.
+  Filed holds items linked to an event. Not relevant holds items set aside as noise. You holds emails the user sent.
+- The list sits beside the open item, like a mail app. Selecting an item shows its sender, recipients, attachments
+  and text. On a phone the list comes first, and "All items" goes back to it.
+- The line under the title counts items to sort, items received today, and due dates in the next 7 days.
+- "Add a record" records something that wasn't an email, such as a phone call or a site observation.
+- Shortcuts: J and K move through the list, Enter files the open item under its ticked events, and N marks it not
+  relevant. They don't apply while typing in a field.
+- Filing, removing an item from an event and marking not relevant each show a short message with Undo.
 
 How emails are sorted
-- A reply to an email that's already filed is suggested for the same event.
-- Otherwise the AI suggests an existing event or a new event. The suggestion is selected, but nothing is filed until
-  the user selects Save. They can choose a different event instead.
+- One item can be filed under several events. Meeting minutes and progress reports usually belong under every event
+  they discuss, and the AI suggests all of them.
+- A reply to an email that's already filed is suggested for every event that email is filed under.
+- Otherwise the AI suggests existing events or a new event. Suggested events are ticked, but nothing is filed until
+  the user selects File. They can tick or untick any event first.
+- A filed item shows its events at the top of the item. Each can be removed on its own, leaving the others.
 - A suggested new event opens a form filled in from the email. After saving it, the user returns to the email with
-  the new event chosen, ready to save.
+  the new event ticked, ready to file.
 - Emails the AI judges not relevant go straight to Not relevant, with the reason. "Move back to Action required"
   returns one, and Threadline suggests an event for it.
 
