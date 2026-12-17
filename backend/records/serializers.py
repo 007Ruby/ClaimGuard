@@ -56,13 +56,18 @@ class ItemSerializer(serializers.ModelSerializer):
     tab = serializers.SerializerMethodField()
     email = serializers.SerializerMethodField()
     suggestion = serializers.SerializerMethodField()
+    events = serializers.SerializerMethodField()
 
     class Meta:
         model = Item
         fields = [
             "id", "type", "title", "body", "occurred_on", "added_at", "event_id", "event_title", "tab", "email", "suggestion",
-            "not_relevant",
+            "not_relevant", "events",
         ]
+
+    def get_events(self, item):
+        """Every event the item is filed under. event_id and event_title stay as the first, for older screens."""
+        return [{"id": str(link.event_id), "title": link.event.title} for link in getattr(item, "active_links", [])]
 
     def get_email(self, item):
         detail = getattr(item, "email", None) if item.type == Item.Type.EMAIL else None
@@ -100,7 +105,21 @@ class ItemSerializer(serializers.ModelSerializer):
 
 
 class LinkSerializer(serializers.Serializer):
-    event_id = ProjectEventField()
+    """One event (moves the record there) or several (files it under exactly those)."""
+
+    event_id = ProjectEventField(required=False)
+    event_ids = serializers.ListField(child=ProjectEventField(), required=False, max_length=20)
+
+    def validate(self, data):
+        events = data.get("event_ids") or ([data["event_id"]] if "event_id" in data else [])
+        if not events:
+            raise serializers.ValidationError("Choose at least one event.")
+        return {"events": list({event.pk: event for event in events}.values())}
+
+
+class UnlinkSerializer(serializers.Serializer):
+    # Optional: remove from this event only. Without it, the record leaves every event.
+    event_id = ProjectEventField(required=False)
 
 
 class DeadlineCreateSerializer(serializers.ModelSerializer):
