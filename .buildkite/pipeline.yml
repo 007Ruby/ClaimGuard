@@ -7,8 +7,8 @@ steps:
       cd backend
       python3 -m venv .venv
       source .venv/bin/activate
-      pip install -r requirements.txt
-      AI_PROVIDER=fake python manage.py test
+      pip install -r requirements.txt -r requirements-dev.txt
+      AI_PROVIDER=fake pytest
 
   - wait
 
