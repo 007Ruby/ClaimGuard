@@ -22,7 +22,7 @@ from records.serializers import (
     EventSummarySerializer,
     ItemSerializer,
     ItemWriteSerializer,
-    LinkSerializer,
+    LinkSerializer, UnlinkSerializer,
 )
 
 
@@ -184,16 +184,20 @@ class ItemLinkView(ItemActionView):
     def post(self, request, project_id, item_id):
         serializer = LinkSerializer(data=request.data, context={"project": self.project})
         serializer.is_valid(raise_exception=True)
-        event = serializer.validated_data["event_id"]
-        item = services.link_item(request.user, self.get_item(item_id), event)
-        # A newly filed record may start a contract period, so look for new due dates once it's saved.
-        run_after_commit(refresh_due_dates, str(event.pk))
+        item = self.get_item(item_id)
+        added = services.file_item(request.user, item, serializer.validated_data["events"])
+        # A newly filed record may start a contract period, so look for new due dates in each new event.
+        for event in added:
+            run_after_commit(refresh_due_dates, str(event.pk))
         return self.respond(item)
 
 
 class ItemUnlinkView(ItemActionView):
     def post(self, request, project_id, item_id):
-        return self.respond(services.unlink_item(request.user, self.get_item(item_id)))
+        serializer = UnlinkSerializer(data=request.data, context={"project": self.project})
+        serializer.is_valid(raise_exception=True)
+        event = serializer.validated_data.get("event_id")
+        return self.respond(services.unlink_item(request.user, self.get_item(item_id), event))
 
 
 class ItemNotRelevantView(ItemActionView):

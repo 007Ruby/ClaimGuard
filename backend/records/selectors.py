@@ -89,13 +89,18 @@ def inbox_items(project):
         AISuggestion.objects.filter(type__in=PLACEMENT_TYPES).exclude(status=AISuggestion.Status.REJECTED)
         .select_related("event").order_by("-created_at")
     )
+    links = ItemEventLink.objects.filter(unlinked_at__isnull=True).select_related("event").order_by("linked_at")
     return (
         Item.objects.filter(project=project, type__in=[Item.Type.MANUAL, Item.Type.EMAIL])
         .select_related("email")
-        .prefetch_related(Prefetch("suggestions", queryset=suggestions, to_attr="placement_suggestions"))
+        .prefetch_related(
+            Prefetch("suggestions", queryset=suggestions, to_attr="placement_suggestions"),
+            # Every event the item is filed under, in the order it was filed.
+            Prefetch("event_links", queryset=links, to_attr="active_links"),
+        )
         .annotate(
-            active_event_id=Subquery(active.values("event_id")[:1]),
-            active_event_title=Subquery(active.values("event__title")[:1]),
+            active_event_id=Subquery(active.order_by("linked_at").values("event_id")[:1]),
+            active_event_title=Subquery(active.order_by("linked_at").values("event__title")[:1]),
         )
         .order_by("-occurred_at", "-added_at")
     )

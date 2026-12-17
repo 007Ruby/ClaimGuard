@@ -108,7 +108,8 @@ class DraftConfirmView(ProjectAPIView):
         item = get_object_or_404(Item, pk=item_id, project=self.project, type=Item.Type.DOCUMENT, created_by=request.user)
         serializer = LinkSerializer(data=request.data, context={"project": self.project})
         serializer.is_valid(raise_exception=True)
-        record_services.link_item(request.user, item, serializer.validated_data["event_id"])
+        # Drafts can also be filed under several events.
+        record_services.file_item(request.user, item, serializer.validated_data["events"])
         return Response(draft_state(item))
 
 

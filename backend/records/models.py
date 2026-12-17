@@ -108,9 +108,9 @@ class ItemEventLink(CompanyOwnedModel):
 
     class Meta:
         constraints = [
-            # Version 1 allows one active link. Remove this to allow several.
+            # An item can be filed under several events (meeting minutes, for example), but only once under each.
             models.UniqueConstraint(
-                fields=["item"], condition=Q(unlinked_at__isnull=True), name="one_active_event_per_item"
+                fields=["item", "event"], condition=Q(unlinked_at__isnull=True), name="one_active_link_per_item_event"
             )
         ]
 

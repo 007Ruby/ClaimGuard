@@ -36,11 +36,12 @@ def test_same_outlook_message_cannot_be_stored_twice(project, item, mailbox):
         EmailDetail.objects.create(item=second, mailbox=mailbox, graph_message_id="m1", direction="received")
 
 
-def test_item_can_have_only_one_active_link(project, item, event, user):
+def test_item_can_link_to_several_events_but_once_to_each(project, item, event, user):
     ItemEventLink.objects.create(item=item, event=event, linked_by=user)
     other = Event.objects.create(project=project, title="Other")
+    ItemEventLink.objects.create(item=item, event=other, linked_by=user)
     with pytest.raises(IntegrityError):
-        ItemEventLink.objects.create(item=item, event=other, linked_by=user)
+        ItemEventLink.objects.create(item=item, event=event, linked_by=user)
 
 
 def test_unlinked_history_allows_a_new_link(project, item, event, user):

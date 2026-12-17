@@ -86,43 +86,82 @@ def record_action(actor, event, title, body, occurred_on):
     return item
 
 
-def _end_active_link(item):
-    link = item.event_links.filter(unlinked_at__isnull=True).first()
-    if link:
+def _end_links(links):
+    """End links, keeping each as history rather than deleting it. Returns the event IDs they pointed to."""
+    ended = []
+    for link in links:
         link.unlinked_at = timezone.now()
-        link.save()  # Kept as history, rather than deleted.
-    return link
+        link.save()
+        ended.append(str(link.event_id))
+    return ended
+
+
+def _end_active_link(item):
+    """End every active link. Returns the first, for callers that report one previous event."""
+    ended = _end_links(item.event_links.filter(unlinked_at__isnull=True).order_by("linked_at"))
+    return ended[0] if ended else None
+
+
+def suggested_event_ids(suggestion):
+    """The events a placement suggestion names: several for an email such as meeting minutes."""
+    if suggestion.payload.get("event_ids"):
+        return set(suggestion.payload["event_ids"])
+    return {str(suggestion.event_id)} if suggestion.event_id else set()
+
+
+@transaction.atomic
+def file_item(actor, item, events):
+    """File an item under exactly these events. Links to other events end; new ones are added.
+
+    Returns the events that are newly linked, so callers can look for due dates in just those.
+    """
+    if not events:
+        raise ValueError("Choose at least one event.")
+    chosen = {str(event.pk): event for event in events}
+    active = list(item.event_links.filter(unlinked_at__isnull=True).order_by("linked_at"))
+    ended = _end_links([link for link in active if str(link.event_id) not in chosen])
+    kept = {str(link.event_id) for link in active if str(link.event_id) in chosen}
+    added = [event for key, event in chosen.items() if key not in kept]
+    for event in added:
+        ItemEventLink.objects.create(item=item, event=event, linked_by=actor)
+    item.not_relevant = False
+    item.save()
+    # Agreeing means choosing exactly the events the AI named; any change counts as a correction.
+    _decide(actor, _open_placements(item), lambda suggestion: suggested_event_ids(suggestion) == set(chosen))
+    _decide(actor, _auto_not_relevant(item), lambda suggestion: False)
+    record_audit(
+        actor, "item.linked", item,
+        previous_event=ended[0] if ended else None, event=next(iter(chosen)),
+        previous_events=ended, events=list(chosen),
+    )
+    return added
 
 
 @transaction.atomic
 def link_item(actor, item, event):
-    previous = _end_active_link(item)
-    ItemEventLink.objects.create(item=item, event=event, linked_by=actor)
-    item.not_relevant = False
-    item.save()
-    _decide(actor, _open_placements(item), lambda suggestion: suggestion.event_id == event.pk)
-    _decide(actor, _auto_not_relevant(item), lambda suggestion: False)
-    record_audit(
-        actor, "item.linked", item,
-        previous_event=str(previous.event_id) if previous else None, event=str(event.pk),
-    )
+    """File an item under one event only, moving it from any others."""
+    file_item(actor, item, [event])
     return item
 
 
 @transaction.atomic
-def unlink_item(actor, item):
-    previous = _end_active_link(item)
-    record_audit(actor, "item.unlinked", item, previous_event=str(previous.event_id) if previous else None)
+def unlink_item(actor, item, event=None):
+    """Remove an item from one event, or from every event when none is given."""
+    links = item.event_links.filter(unlinked_at__isnull=True).order_by("linked_at")
+    if event is not None:
+        links = links.filter(event=event)
+    ended = _end_links(links)
+    record_audit(actor, "item.unlinked", item, previous_event=ended[0] if ended else None, previous_events=ended)
     return item
 
 
 @transaction.atomic
 def mark_not_relevant(actor, item):
-    previous = _end_active_link(item)
+    previous_id = _end_active_link(item)
     item.not_relevant = True
     item.save()
     _decide(actor, _open_placements(item), lambda suggestion: suggestion.type == AISuggestion.Type.NOT_RELEVANT)
-    record_audit(actor, "item.marked_not_relevant", item, previous_event=str(previous.event_id) if previous else None)
+    record_audit(actor, "item.marked_not_relevant", item, previous_event=previous_id)
     return item
 
 
