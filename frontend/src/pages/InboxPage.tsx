@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { projectPath, useBrief, useEvents, useItems, useProjectMutation } from "../api/queries";
-import { ItemPlacement } from "./inbox/ItemPlacement";
-import type { EventSummary, InboxTab, Item } from "../api/types";
+import { ItemPlacement, filedEvents, suggestedEvents, type PlacementCommands } from "./inbox/ItemPlacement";
+import type { InboxTab, Item } from "../api/types";
 import { useProject } from "../app/ProjectContext";
 import { Failed, Loading } from "../app/Status";
 import { formatDate, toIso } from "../data/dates";
@@ -18,50 +18,51 @@ const TABS: { id: InboxTab; label: string }[] = [
 // Waiting for a decision: not filed and not set aside. In the You tab this applies to your own emails too.
 const undecided = (item: Item) => !item.event_id && !item.not_relevant && item.tab !== "not_relevant";
 
-function cardTag(item: Item) {
-  if (item.event_title) return item.event_title;
-  if (undecided(item) && item.suggestion?.type === "existing_event") return `Suggested: ${item.suggestion.event_title}`;
-  if (undecided(item) && item.suggestion?.type === "new_event") return "Suggested new event";
-  return item.tab === "not_relevant" || item.not_relevant ? "Not relevant" : "No event yet";
+function rowTag(item: Item): { text: string; suggested: boolean } {
+  const filed = filedEvents(item);
+  if (filed.length) return { text: filed.length > 1 ? `${filed[0]!.title} +${filed.length - 1}` : filed[0]!.title, suggested: false };
+  if (undecided(item) && item.suggestion?.type === "existing_event") {
+    const events = suggestedEvents(item.suggestion);
+    const extra = events.length > 1 ? ` +${events.length - 1}` : "";
+    return { text: `Suggested: ${events[0]?.title ?? item.suggestion.event_title}${extra}`, suggested: true };
+  }
+  if (undecided(item) && item.suggestion?.type === "new_event") return { text: "Suggested new event", suggested: true };
+  return { text: item.tab === "not_relevant" || item.not_relevant ? "Not relevant" : "No event yet", suggested: false };
 }
 
-function EmailDetails({ item }: { item: Item }) {
-  if (!item.email) return null;
+// The name before the address, so the list reads like a mail app.
+function senderName(item: Item) {
+  if (!item.email) return "Manual record";
+  if (item.email.direction === "sent") return `To ${item.email.to[0]?.replace(/\s*<.*>/, "") || "no one"}`;
+  return item.email.from.replace(/\s*<.*>/, "") || item.email.from;
+}
+
+// Keys typed into a field, or with a modifier, belong to that field or the browser, not to shortcuts.
+function isTyping(event: KeyboardEvent) {
+  const target = event.target as HTMLElement | null;
+  if (event.metaKey || event.ctrlKey || event.altKey) return true;
+  return Boolean(target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)));
+}
+
+function EmailMeta({ item }: { item: Item }) {
+  if (!item.email) return <p className="quiet small">Manual record · {formatDate(item.occurred_on)}</p>;
   const { direction, from, to, cc, attachments } = item.email;
   return (
-    <div className="quiet small">
-      <p>{direction === "sent" ? "Sent" : "Received"} from {from} to {[...to, ...cc].join(", ") || "no listed recipients"}</p>
-      {attachments.length > 0 && <p>Attachments: {attachments.join(", ")}</p>}
+    <div className="reader-meta">
+      <p className="quiet small">
+        {direction === "sent" ? "Sent" : "Received"} from {from} to {[...to, ...cc].join(", ") || "no listed recipients"} · {formatDate(item.occurred_on)}
+      </p>
+      {attachments.length > 0 && (
+        <p className="attachments">
+          <span className="quiet small">Attachments</span>
+          {attachments.map((name) => <span key={name} className="chip">{name}</span>)}
+        </p>
+      )}
     </div>
   );
 }
 
-function ItemCard(props: {
-  item: Item; events: EventSummary[]; expanded: boolean; onToggle: () => void; presetEventId: string | null; onFiled: (eventTitle: string) => void;
-}) {
-  const { item, expanded, onToggle } = props;
-  const suggested = undecided(item) && item.suggestion !== null;
-  return (
-    <article className="card">
-      <button type="button" className="card-head" aria-expanded={expanded} onClick={onToggle}>
-        <span className="card-title">{item.title}</span>
-        <span className="quiet small">{formatDate(item.occurred_on)}</span>
-        <span className="card-tags">
-          <span className={suggested ? "tag tag-suggested" : "tag"}>{cardTag(item)}</span>
-        </span>
-      </button>
-      {expanded && (
-        <div className="card-body">
-          <EmailDetails item={item} />
-          <p className="prewrap">{item.body || "No details were added."}</p>
-          <ItemPlacement item={item} events={props.events} presetEventId={props.presetEventId} onFiled={props.onFiled} />
-        </div>
-      )}
-    </article>
-  );
-}
-
-function AddItemForm() {
+function AddItemForm({ onDone }: { onDone: () => void }) {
   const project = useProject();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -70,27 +71,25 @@ function AddItemForm() {
     sendJson(projectPath(project.id, "items/"), "POST", { title: title.trim(), body, occurred_on: occurredOn }),
   );
   return (
-    <details className="panel add-form">
-      <summary>Add a manual record</summary>
-      <form
-        className="stack"
-        onSubmit={(event) => {
-          event.preventDefault();
-          add.mutate(undefined, {
-            onSuccess: () => {
-              setTitle("");
-              setBody("");
-            },
-          });
-        }}
-      >
-        <label className="field">Title<input value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-        <label className="field">Details<textarea rows={3} value={body} onChange={(event) => setBody(event.target.value)} /></label>
-        <label className="field">Date it happened<input type="date" value={occurredOn} onChange={(event) => setOccurredOn(event.target.value)} /></label>
-        {add.isError && <Failed error={add.error} />}
-        <div><button type="submit" className="btn btn-primary" disabled={!title.trim() || !occurredOn}>Add record</button></div>
-      </form>
-    </details>
+    <form
+      className="panel add-form"
+      aria-label="Add a record"
+      onSubmit={(event) => {
+        event.preventDefault();
+        add.mutate(undefined, { onSuccess: onDone });
+      }}
+    >
+      <h2>Add a record</h2>
+      <p className="quiet small">For anything that didn't arrive by email: a site note, a phone call, a photo's description.</p>
+      <label className="field">Title<input value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+      <label className="field">Details<textarea rows={3} value={body} onChange={(event) => setBody(event.target.value)} /></label>
+      <label className="field">Date it happened<input type="date" value={occurredOn} onChange={(event) => setOccurredOn(event.target.value)} /></label>
+      {add.isError && <Failed error={add.error} />}
+      <div className="row">
+        <button type="submit" className="btn btn-primary" disabled={!title.trim() || !occurredOn}>Add record</button>
+        <button type="button" className="btn btn-quiet" onClick={onDone}>Cancel</button>
+      </div>
+    </form>
   );
 }
 
@@ -102,60 +101,131 @@ export function InboxPage() {
   const [params] = useSearchParams();
   const linkedId = params.get("item");
   const [chosenTab, setChosenTab] = useState<InboxTab | null>(null);
-  const [expandedId, setExpandedId] = useState(linkedId);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(linkedId);
+  const [adding, setAdding] = useState(false);
+  const commands = useRef<PlacementCommands>({});
+  const list = items.data ?? [];
+  const linkedItem = list.find((item) => item.id === linkedId);
+  const tab = chosenTab ?? linkedItem?.tab ?? "action";
+  const visible = list.filter((item) => item.tab === tab);
+  // On a wide screen the first item opens by itself, like a mail app. On a phone the list comes first.
+  const wide = typeof window.matchMedia === "function" && window.matchMedia("(min-width: 900px)").matches;
+  const selected = visible.find((item) => item.id === selectedId) ?? (wide && selectedId === null ? visible[0] ?? null : null);
+  const index = selected ? visible.indexOf(selected) : -1;
+
+  const move = (step: number) => {
+    const next = visible[Math.min(Math.max(index + step, 0), visible.length - 1)];
+    if (next) setSelectedId(next.id);
+  };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (isTyping(event)) return;
+      const onRow = (event.target as HTMLElement | null)?.dataset?.row !== undefined;
+      if (event.key === "j" || event.key === "ArrowDown") move(1);
+      else if (event.key === "k" || event.key === "ArrowUp") move(-1);
+      else if (event.key === "n" && commands.current.notRelevant) commands.current.notRelevant();
+      // Enter on a button presses that button, except on a list row, where it files the open item.
+      else if (event.key === "Enter" && commands.current.file && (onRow || (event.target as HTMLElement).tagName === "BODY")) commands.current.file();
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   if (items.isPending) return <Loading />;
   if (items.isError) return <Failed error={items.error} />;
 
-  const linkedItem = items.data.find((item) => item.id === linkedId);
-  const tab = chosenTab ?? linkedItem?.tab ?? "action";
-  const visible = items.data.filter((item) => item.tab === tab);
+  const afterDecision = () => {
+    // Stay in this tab and open the next item, so the list can be worked through.
+    const next = visible[index + 1] ?? visible[index - 1];
+    setChosenTab(tab);
+    setSelectedId(next && next.id !== selected?.id ? next.id : null);
+  };
 
   return (
     <>
-      <h1>Inbox</h1>
-      <section className="brief" aria-label="Morning brief">
-        <h2>Morning brief</h2>
-        {brief.data ? (
-          <ul className="brief-list">
-            <li>{brief.data.new_today} new today</li>
-            <li>Event decisions needed: {brief.data.decisions_needed}</li>
-            <li>Due in the next 7 days: {brief.data.due_soon}</li>
-          </ul>
-        ) : (
-          <p>Loading…</p>
+      <div className="page-head">
+        <h1>Inbox</h1>
+        {brief.data && (
+          <p>
+            {brief.data.decisions_needed} to sort · {brief.data.new_today} new today · {brief.data.due_soon} due in the next 7 days
+          </p>
         )}
-      </section>
-      <AddItemForm />
-      <div className="tabs" role="tablist" aria-label="Inbox filters">
-        {TABS.map(({ id, label }) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} className="tab" onClick={() => setChosenTab(id)}>
-            {label} <span className="quiet">{items.data.filter((item) => item.tab === id).length}</span>
-          </button>
-        ))}
       </div>
-      {notice && <p className="notice-ok" role="status">{notice}</p>}
-      <div className="stack" role="tabpanel">
-        {visible.length === 0 && <p className="quiet">Nothing here. Emails appear once forwarding is on in Settings, or add a manual record.</p>}
-        {visible.map((item) => (
-          <ItemCard
-            key={item.id}
-            item={item}
-            events={events.data ?? []}
-            expanded={expandedId === item.id}
-            onToggle={() => setExpandedId(expandedId === item.id ? null : item.id)}
-            presetEventId={item.id === linkedId ? params.get("event") : null}
-            onFiled={(eventTitle) => {
-              // Confirm, stay in Action required, and open the next item so the list can be worked through.
-              const next = visible[visible.indexOf(item) + 1] ?? visible[visible.indexOf(item) - 1];
-              setNotice(`Filed “${item.title}” under “${eventTitle}”.`);
-              setChosenTab(tab);
-              setExpandedId(tab === "action" && next ? next.id : null);
-            }}
-          />
-        ))}
+      <div className="inbox-toolbar">
+        <div className="segmented" role="tablist" aria-label="Inbox filters">
+          {TABS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => {
+                setChosenTab(id);
+                setSelectedId(null);
+              }}
+            >
+              {label} <span className="quiet">{list.filter((item) => item.tab === id).length}</span>
+            </button>
+          ))}
+        </div>
+        <button type="button" className="btn push-right" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add a record</button>
       </div>
+      {adding && <AddItemForm onDone={() => setAdding(false)} />}
+      <div className={["inbox", selected && "has-selection", visible.length === 0 && "is-empty"].filter(Boolean).join(" ")}>
+        <ul className="inbox-list" aria-label="Items">
+          {visible.length === 0 && (
+            <li className="inbox-empty quiet">
+              {tab === "action" ? "All sorted. New emails appear here as they arrive." : "Nothing here yet."}
+            </li>
+          )}
+          {visible.map((item) => {
+            const tag = rowTag(item);
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className="inbox-row"
+                  data-row=""
+                  aria-current={item.id === selected?.id ? "true" : undefined}
+                  onClick={() => setSelectedId(item.id)}
+                >
+                  <span className="row-top">
+                    <span className="row-from">{senderName(item)}</span>
+                    <span className="row-date">{formatDate(item.occurred_on)}</span>
+                  </span>
+                  <span className="row-title">{item.title}</span>
+                  <span className={tag.suggested ? "tag tag-suggested" : "tag"}>{tag.text}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <section className="reader" aria-label="Open item">
+          {selected ? (
+            <article key={selected.id} className="reader-body">
+              <button type="button" className="btn btn-quiet reader-back" onClick={() => setSelectedId(null)}>‹ All items</button>
+              <h2 className="reader-title">{selected.title}</h2>
+              <EmailMeta item={selected} />
+              <p className="prewrap reader-text">{selected.body || "No details were added."}</p>
+              <ItemPlacement
+                item={selected}
+                events={events.data ?? []}
+                presetEventId={selected.id === linkedId ? params.get("event") : null}
+                onDone={afterDecision}
+                commands={commands}
+              />
+            </article>
+          ) : (
+            <p className="reader-empty quiet">{visible.length ? "Select an item to read it and file it." : ""}</p>
+          )}
+        </section>
+      </div>
+      <p className="shortcuts quiet small" aria-hidden="true">
+        <kbd>J</kbd> <kbd>K</kbd> move · <kbd>Enter</kbd> file · <kbd>N</kbd> not relevant
+      </p>
     </>
   );
 }

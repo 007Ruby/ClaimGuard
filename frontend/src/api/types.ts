@@ -125,6 +125,13 @@ export interface Suggestion {
   title: string;
   description: string;
   occurred_on: string | null;
+  // Every event an existing-event suggestion names, main one first. Meeting minutes can name several.
+  events?: EventRef[];
+}
+
+export interface EventRef {
+  id: string;
+  title: string;
 }
 
 export interface EmailInfo {
@@ -148,6 +155,8 @@ export interface Item {
   email: EmailInfo | null;
   suggestion: Suggestion | null;
   not_relevant?: boolean;
+  // Every event the item is filed under. event_id and event_title are the first of these.
+  events?: EventRef[];
 }
 
 export interface Brief {
