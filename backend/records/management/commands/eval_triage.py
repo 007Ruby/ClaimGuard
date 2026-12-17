@@ -38,8 +38,12 @@ class Command(BaseCommand):
             self.save(json, results)
 
     def line(self, outcome):
-        mark = "right" if outcome.correct else "WRONG"
+        mark = "right" if outcome.correct else ("PART" if outcome.score > 0 else "WRONG")
         text = f"  {outcome.key:<4} {mark:<5}  {outcome.subject}"
+        if 0 < outcome.score < 1:
+            text += f" ({round(outcome.score * 100)}% of the events)"
+        if outcome.long_title:
+            text += f"\n         long title ({outcome.title_words} words): {outcome.got}"
         if not outcome.correct:
             text += f"\n         expected: {outcome.expected}\n         got:      {outcome.got}\n         why:      {outcome.reason}"
         return text
@@ -50,7 +54,9 @@ class Command(BaseCommand):
         for key, count in summary["per_email"].items():
             if count < runs:
                 self.stdout.write(f"  {key}: right in {count} of {runs} runs")
-        self.stdout.write(f"Accuracy: {summary['accuracy']}% ({summary['correct']} of {summary['possible']})")
+        self.stdout.write(f"Accuracy: {summary['accuracy']}% ({summary['correct']} of {summary['possible']} fully right)")
+        if summary["new_event_titles"]:
+            self.stdout.write(f"New event titles over 8 words: {summary['long_titles']} of {summary['new_event_titles']}")
 
     def save(self, path, results):
         data = [[outcome.as_dict() for outcome in run] for run in results]

@@ -14,8 +14,9 @@ pytestmark = pytest.mark.django_db
 class Scripted:
     """Answers like a model that knows the practice answers, except where told to be wrong."""
 
-    def __init__(self, wrong=()):
+    def __init__(self, wrong=(), limit=None):
         self.wrong = set(wrong)
+        self.limit = limit  # Name at most this many events, to test partial credit.
         self.calls = 0
 
     def embed(self, texts):
@@ -26,6 +27,7 @@ class Scripted:
         subject = re.search(r"^Subject: (.+)$", input, re.M).group(1)
         spec = next(s for s in practice_emails.EMAILS if s["subject"] == subject)
         keys = dict(re.findall(r"^\[(E\d+)\] ([^:]+):", input, re.M))
+        keys = {key: title for key, title in keys.items()}
         expect = spec["expect"]
         if spec["key"] in self.wrong:
             return json.dumps({"decision": "new_event", "title": "Something else", "description": "", "reason": "Wrong."})
@@ -33,10 +35,13 @@ class Scripted:
             return json.dumps({"decision": "not_relevant", "reason": "Noise."})
         if expect["type"] == "new":
             return json.dumps({"decision": "new_event", "title": expect["title"], "description": "", "reason": "New."})
+        if expect.get("need") == "all" and self.limit == 0:
+            return json.dumps({"decision": "new_event", "title": "Progress Meeting No. 18 action items for BuildCo", "description": "", "reason": "Summary."})
         from core import practice_data
-        title = next(e["title"] for e in practice_data.EVENTS if e["key"] == expect["events"][0])
-        key = next(k for k, t in keys.items() if t == title)
-        return json.dumps({"decision": "existing_event", "event": key, "reason": "Same issue."})
+        wanted = expect["events"] if expect.get("need") == "all" else expect["events"][:1]
+        titles = [next(e["title"] for e in practice_data.EVENTS if e["key"] == key) for key in wanted]
+        chosen = [next(k for k, t in keys.items() if t == title) for title in titles][: self.limit]
+        return json.dumps({"decision": "existing_event", "events": chosen, "reason": "Same issue."})
 
 
 @pytest.fixture
@@ -81,8 +86,9 @@ def test_summary_counts_each_email_across_runs():
     from records.triage_eval import Outcome
 
     def run(e1, e2):
-        return [Outcome("E1", "", "", "", e1, ""), Outcome("E2", "", "", "", e2, "")]
+        return [Outcome("E1", "", "", "", e1, "", score=float(e1)), Outcome("E2", "", "", "", e2, "", score=float(e2))]
 
     assert summarise([run(True, False), run(True, True)]) == {
         "per_email": {"E1": 2, "E2": 1}, "correct": 3, "possible": 4, "accuracy": 75.0,
+        "long_titles": 0, "new_event_titles": 0,
     }
