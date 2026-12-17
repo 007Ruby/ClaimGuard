@@ -80,6 +80,15 @@ Settings
 - Contract priority: the order of the contract's parts when they conflict. The chatbot follows it.
 - Chatbot notes: preferences on style, private to each user, and contract statements, shared with the project.
 
+Bin
+- Project managers can move an event, or an item not filed under any event, to the Bin. They hold "Move to Bin" for
+  two seconds: it fills with red, and letting go early cancels. A message with Undo follows.
+- Binned events and items disappear from the inbox, events, calendar, chatbot and AI suggestions, but nothing is
+  deleted. A binned event keeps its records and due dates. A record filed under another event too stays there.
+- The Bin page lists what's in it. A binned event can be opened read-only, and managers restore anything with
+  Restore, which puts it back where it was. A filed item can't be binned until it's removed from its events.
+- Removing a project member and deleting a chatbot note also need the two-second hold.
+
 Accounts
 - Anyone can sign up with a username and password, which creates their company.
 

@@ -483,3 +483,13 @@ kbd { padding: 0 5px; border: 1px solid var(--rule); border-bottom-width: 2px; b
 @media (prefers-reduced-motion: reduce) {
   .loading-bar::after { animation: none; width: 100%; opacity: 0.5; }
 }
+
+/* Bin: things moved out of the way, each with a way back. */
+.bin-section { display: grid; gap: 8px; margin-bottom: 1.5rem; }
+.bin-list { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; overflow: hidden; border-radius: var(--radius); background: var(--rule); box-shadow: var(--shadow-card); }
+.bin-row { display: flex; align-items: center; gap: 12px; padding: 0.75rem 1rem; background: var(--sheet); }
+.bin-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.bin-title { font-weight: 600; color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+a.bin-title:hover { color: var(--line); }
+.bin-empty { padding: 2rem 0; }
+.bin-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 0.65rem 0.9rem; border-radius: var(--radius-control); background: var(--attention-tint); color: var(--attention); font-weight: 550; }

@@ -100,6 +100,7 @@ export function AppShell() {
           <NavLink to="/chatbot">Chatbot</NavLink>
           <NavLink to="/contract">Contract</NavLink>
           <NavLink to="/settings">Settings</NavLink>
+          <NavLink to="/bin">Bin</NavLink>
           {session.data?.is_staff && <NavLink to="/review">Review</NavLink>}
         </nav>
         <div className="account">

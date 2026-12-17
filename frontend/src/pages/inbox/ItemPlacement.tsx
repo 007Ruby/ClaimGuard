@@ -6,6 +6,7 @@ import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
 import { useToast } from "../../app/Toast";
 import { LoadingButton } from "../../app/LoadingButton";
+import { HoldButton } from "../../app/HoldButton";
 import { sendJson } from "../../lib/api";
 
 // With more events than this, a search box helps find the right ones.
@@ -42,6 +43,8 @@ function useItemActions(projectId: string) {
     ),
     notRelevant: useProjectMutation(projectId, (itemId: string) => sendJson(path(itemId, "not-relevant"), "POST")),
     relevant: useProjectMutation(projectId, (itemId: string) => sendJson(path(itemId, "relevant"), "POST")),
+    bin: useProjectMutation(projectId, (itemId: string) => sendJson(projectPath(projectId, `items/${itemId}/`), "DELETE")),
+    restore: useProjectMutation(projectId, (itemId: string) => sendJson(path(itemId, "restore"), "POST")),
   };
 }
 
@@ -123,6 +126,21 @@ export function ItemPlacement(props: {
     }, () => undefined);
   };
 
+  // Only unfiled items go to the Bin, and only managers move them. A filed one is removed from its events first.
+  const binButton = unfiled && project.can_manage && (
+    <HoldButton
+      label="move this item to the Bin"
+      onConfirm={() =>
+        actions.bin.mutateAsync(item.id).then(() => {
+          toast({ message: `Moved “${item.title}” to the Bin.`, onAction: () => actions.restore.mutate(item.id) });
+          onDone();
+        }, () => undefined)
+      }
+    >
+      Move to Bin
+    </HoldButton>
+  );
+
   useEffect(() => {
     if (!commands) return;
     commands.current = setAside ? {} : { file: canFile ? file : undefined, notRelevant: setItemAside };
@@ -138,10 +156,11 @@ export function ItemPlacement(props: {
           <div className="suggestion"><p>Filed here by the AI.</p><p className="quiet small">{item.suggestion.reason}</p></div>
         )}
         {failure && <Failed error={failure.error} />}
-        <div>
+        <div className="row">
           <button type="button" className="btn" onClick={() => actions.relevant.mutate(item.id)}>
             {yours ? "Mark relevant" : "Move back to Action required"}
           </button>
+          {binButton}
         </div>
       </div>
     );
@@ -204,6 +223,7 @@ export function ItemPlacement(props: {
           {suggestsNewEvent ? "Review suggested event" : "New event"}
         </Link>
         <button type="button" className="btn btn-quiet" onClick={setItemAside}>Mark not relevant</button>
+        {binButton && <span className="push-right">{binButton}</span>}
       </div>
     </div>
   );
