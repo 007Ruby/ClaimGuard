@@ -4,6 +4,8 @@ import { projectPath, useBrief, useEvents, useItems, useProjectMutation } from "
 import { ItemPlacement, filedEvents, suggestedEvents, type PlacementCommands } from "./inbox/ItemPlacement";
 import type { InboxTab, Item } from "../api/types";
 import { useProject } from "../app/ProjectContext";
+import { LoadingButton } from "../app/LoadingButton";
+import { Segmented } from "../app/Segmented";
 import { Failed, Loading } from "../app/Status";
 import { formatDate, toIso } from "../data/dates";
 import { sendJson } from "../lib/api";
@@ -86,7 +88,7 @@ function AddItemForm({ onDone }: { onDone: () => void }) {
       <label className="field">Date it happened<input type="date" value={occurredOn} onChange={(event) => setOccurredOn(event.target.value)} /></label>
       {add.isError && <Failed error={add.error} />}
       <div className="row">
-        <button type="submit" className="btn btn-primary" disabled={!title.trim() || !occurredOn}>Add record</button>
+        <LoadingButton type="submit" className="btn btn-primary" pending={add.isPending} disabled={!title.trim() || !occurredOn}>Add record</LoadingButton>
         <button type="button" className="btn btn-quiet" onClick={onDone}>Cancel</button>
       </div>
     </form>
@@ -155,22 +157,19 @@ export function InboxPage() {
         )}
       </div>
       <div className="inbox-toolbar">
-        <div className="segmented" role="tablist" aria-label="Inbox filters">
-          {TABS.map(({ id, label }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              onClick={() => {
-                setChosenTab(id);
-                setSelectedId(null);
-              }}
-            >
-              {label} <span className="quiet">{list.filter((item) => item.tab === id).length}</span>
-            </button>
-          ))}
-        </div>
+        <Segmented
+          kind="tabs"
+          label="Inbox filters"
+          value={tab}
+          options={TABS.map(({ id, label }) => ({
+            id,
+            label: <>{label} <span className="quiet">{list.filter((item) => item.tab === id).length}</span></>,
+          }))}
+          onChange={(id) => {
+            setChosenTab(id);
+            setSelectedId(null);
+          }}
+        />
         <button type="button" className="btn push-right" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add a record</button>
       </div>
       {adding && <AddItemForm onDone={() => setAdding(false)} />}

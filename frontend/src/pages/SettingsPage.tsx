@@ -7,6 +7,7 @@ import { sendJson } from "../lib/api";
 import { AiFeedback } from "./AiFeedback";
 import { ContractPriority } from "./ContractPriority";
 import { EmailForwarding } from "./EmailForwarding";
+import { HoldButton } from "../app/HoldButton";
 
 function ProjectDetails({ project }: { project: Project }) {
   const [fields, setFields] = useState({
@@ -60,7 +61,7 @@ function Members({ project }: { project: Project }) {
         {members.data?.map((member) => (
           <li key={member.id} className="row">
             <span className="doc-name">{member.username} ({member.role})</span>
-            <button type="button" className="btn" aria-label={`Remove ${member.username}`} onClick={() => remove.mutate(member.id)}>Remove</button>
+            <HoldButton label={`remove ${member.username}`} onConfirm={() => remove.mutate(member.id)}>Remove</HoldButton>
           </li>
         ))}
       </ul>
@@ -110,7 +111,7 @@ function NoteGroup({ type, label, notes, projectId }: { type: Note["note_type"];
         {notes.map((note) => (
           <li key={note.id} className="row">
             <span className="doc-name prewrap">{note.text}</span>
-            <button type="button" className="btn" aria-label={`Delete note: ${note.text}`} onClick={() => remove.mutate(note.id)}>Delete</button>
+            <HoldButton label={`delete note: ${note.text}`} onConfirm={() => remove.mutate(note.id)}>Delete</HoldButton>
           </li>
         ))}
       </ul>

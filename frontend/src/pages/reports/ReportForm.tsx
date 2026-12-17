@@ -4,6 +4,7 @@ import type { MyReport, ReportKind } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
 import { sendJson } from "../../lib/api";
+import { LoadingButton } from "../../app/LoadingButton";
 
 export interface ReportChoice {
   comment: string;
@@ -52,7 +53,7 @@ export function ReportForm(props: { kind: ReportKind; targetId: string; prompt: 
         <textarea rows={2} value={comment} onChange={(event) => setComment(event.target.value)} />
       </label>
       <EscalateTick checked={escalate} onChange={setEscalate} />
-      <div><button type="submit" className="btn" disabled={send.isPending}>Send report</button></div>
+      <div><LoadingButton type="submit" className="btn" pending={send.isPending}>Send report</LoadingButton></div>
       {send.isError && <Failed error={send.error} />}
     </form>
   );

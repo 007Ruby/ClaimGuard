@@ -3,6 +3,9 @@ import { Link, useNavigate } from "react-router-dom";
 import { projectPath, useEvents, useProjectMutation } from "../api/queries";
 import type { EventSummary } from "../api/types";
 import { useProject } from "../app/ProjectContext";
+import { LoadingButton } from "../app/LoadingButton";
+import { SearchExpand } from "../app/SearchExpand";
+import { Segmented } from "../app/Segmented";
 import { WhyButton } from "./sources/WhyButton";
 import { Failed, Loading } from "../app/Status";
 import { daysUntil, formatDate, timeLeft } from "../data/dates";
@@ -63,15 +66,8 @@ export function EventsPage() {
         <p>{open.length} open · {comingUp} with a due date in the next {COMING_UP_DAYS} days</p>
       </div>
       <div className="events-toolbar">
-        <label className="field search-field">
-          Search events
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
-        </label>
-        <div className="segmented" role="group" aria-label="Sort by">
-          {SORTS.map(({ id, label }) => (
-            <button key={id} type="button" aria-pressed={sort === id} onClick={() => setSort(id)}>{label}</button>
-          ))}
-        </div>
+        <SearchExpand label="Search events" value={query} onChange={setQuery} />
+        <Segmented label="Sort by" value={sort} options={SORTS} onChange={setSort} />
         <form
           className="row push-right"
           onSubmit={(event) => {
@@ -83,7 +79,7 @@ export function EventsPage() {
             New event title
             <input value={title} onChange={(event) => setTitle(event.target.value)} />
           </label>
-          <button type="submit" className="btn btn-primary" disabled={!title.trim()}>Create event</button>
+          <LoadingButton type="submit" className="btn btn-primary" pending={create.isPending} disabled={!title.trim()}>Create event</LoadingButton>
         </form>
       </div>
       {create.isError && <Failed error={create.error} />}

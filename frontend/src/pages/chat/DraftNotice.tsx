@@ -5,6 +5,7 @@ import type { DraftState, EventSummary } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
 import { sendJson } from "../../lib/api";
+import { LoadingButton } from "../../app/LoadingButton";
 
 /** Where a skill's draft was saved. If the chatbot chose the event, the person confirms it or picks another. */
 export function DraftNotice({ draft, events }: { draft: DraftState; events: EventSummary[] }) {
@@ -35,9 +36,9 @@ export function DraftNotice({ draft, events }: { draft: DraftState; events: Even
             {events.map((event) => <option key={event.id} value={event.id}>{event.title}</option>)}
           </select>
         </label>
-        <button type="button" className="btn btn-primary" disabled={!choice || confirm.isPending} onClick={() => confirm.mutate(choice)}>
+        <LoadingButton type="button" className="btn btn-primary" pending={confirm.isPending} disabled={!choice} onClick={() => confirm.mutate(choice)}>
           Confirm
-        </button>
+        </LoadingButton>
       </div>
       {confirm.isError && <Failed error={confirm.error} />}
     </div>

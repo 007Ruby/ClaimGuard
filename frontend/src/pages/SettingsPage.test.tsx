@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { PROJECT, renderInProject } from "../test/project";
 import { stubApi } from "../test/stubApi";
+import { HOLD_TIMERS, hold } from "../test/hold";
 import { SettingsPage } from "./SettingsPage";
 
 const P = "/api/projects/p1";
@@ -41,7 +42,10 @@ test("removing the last manager shows the server's message", async () => {
     }),
   );
   renderInProject(<SettingsPage />);
-  await userEvent.click(await screen.findByRole("button", { name: "Remove ruby" }));
+  const remove = await screen.findByRole("button", { name: "Hold to remove ruby" });
+  vi.useFakeTimers(HOLD_TIMERS);
+  hold(remove);
+  vi.useRealTimers();
   expect(await screen.findByText("A project needs at least one manager.")).toBeInTheDocument();
 });
 
@@ -57,8 +61,11 @@ test("preferences and contract statements are saved separately", async () => {
 test("a note can be deleted", async () => {
   const api = stubApi({ ...BASE, [`DELETE ${P}/notes/n1/`]: undefined });
   renderInProject(<SettingsPage />);
-  await userEvent.click(await screen.findByRole("button", { name: "Delete note: Be brief" }));
-  expect(api.sent(`DELETE ${P}/notes/n1/`)).toHaveLength(1);
+  const remove = await screen.findByRole("button", { name: "Hold to delete note: Be brief" });
+  vi.useFakeTimers(HOLD_TIMERS);
+  hold(remove);
+  vi.useRealTimers();
+  await vi.waitFor(() => expect(api.sent(`DELETE ${P}/notes/n1/`)).toHaveLength(1));
 });
 
 test("unbuilt features are clearly unavailable", () => {
