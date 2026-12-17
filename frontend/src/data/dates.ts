@@ -29,3 +29,21 @@ export function monthGrid(year: number, month: number): string[] {
   const cells = Math.ceil((offset + daysInMonth) / 7) * 7;
   return Array.from({ length: cells }, (_, index) => addDays(start, index));
 }
+
+/** Whole days from today to a date: negative once it has passed. */
+export function daysUntil(iso: string, today: Date = new Date()): number {
+  const start = parseIso(toIso(today));
+  return Math.round((parseIso(iso).getTime() - start.getTime()) / 86_400_000);
+}
+
+/** How long is left, in words, and how urgent that is: due (a week or less, or late), soon (three weeks), later. */
+export function timeLeft(iso: string, today: Date = new Date()): { text: string; urgency: "due" | "soon" | "later" } {
+  const days = daysUntil(iso, today);
+  const text =
+    days < -1 ? `${-days} days late` : days === -1 ? "1 day late" : days === 0 ? "due today" : days === 1 ? "due tomorrow" : `in ${days} days`;
+  return { text, urgency: days <= 7 ? "due" : days <= 21 ? "soon" : "later" };
+}
+
+export function monthLabel(iso: string): string {
+  return parseIso(iso).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+}

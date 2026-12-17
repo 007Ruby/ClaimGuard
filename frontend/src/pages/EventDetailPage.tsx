@@ -4,13 +4,32 @@ import { projectPath, useEvent, useProjectMutation } from "../api/queries";
 import type { DueDateSource, TimelineEntry } from "../api/types";
 import { useProject } from "../app/ProjectContext";
 import { Failed, Loading } from "../app/Status";
-import { formatDate, toIso } from "../data/dates";
+import { formatDate, monthLabel, timeLeft, toIso } from "../data/dates";
+import { Breadcrumbs } from "../app/Breadcrumbs";
 import { sendJson } from "../lib/api";
 import { EscalateTick, sendReport } from "./reports/ReportForm";
 import { SourceDetails } from "./sources/SourceDetails";
 import { WhyButton } from "./sources/WhyButton";
 
 const HIGHLIGHT_MS = 2000;
+
+// A word for what each record is, so the timeline reads at a glance.
+function kindLabel(entry: TimelineEntry) {
+  if (entry.kind === "deadline") return "Due date";
+  if (entry.kind === "email") return entry.direction === "sent" ? "Sent" : "Received";
+  return { action: "Action", manual: "Note", document: "Draft" }[entry.kind] ?? "Record";
+}
+
+/** The timeline in months, newest first. Entries arrive already sorted. */
+function byMonth(entries: TimelineEntry[]) {
+  const months: { label: string; entries: TimelineEntry[] }[] = [];
+  for (const entry of entries) {
+    const label = monthLabel(entry.date);
+    if (months.at(-1)?.label !== label) months.push({ label, entries: [] });
+    months.at(-1)!.entries.push(entry);
+  }
+  return months;
+}
 
 function AddActionForm({ eventId }: { eventId: string }) {
   const project = useProject();
@@ -133,12 +152,12 @@ function DueDateCheck({ eventId }: { eventId: string }) {
     sendJson<{ found: number }>(projectPath(project.id, `events/${eventId}/suggest-due-dates/`), "POST"),
   );
   return (
-    <span className="row small">
+    <span className="row">
       <button type="button" className="btn" disabled={check.isPending} onClick={() => check.mutate(undefined)}>
         {check.isPending ? "Checking the contract…" : "Check for due dates"}
       </button>
       {check.data && (
-        <span role="status">
+        <span role="status" className="small">
           {check.data.found === 0 ? "No new due dates found." : `Found ${check.data.found} new suggested due date${check.data.found === 1 ? "" : "s"}.`}
         </span>
       )}
@@ -292,61 +311,101 @@ export function EventDetailPage() {
       return next;
     });
 
-  return (
-    <section className="event-panel" aria-label={event.title}>
-      <div className="event-panel-head">
-        <div>
-          <h1>{event.title}</h1>
-          <p className="quiet">{event.description || "No description yet."}</p>
+  const records = event.timeline.filter((entry) => entry.kind !== "deadline");
+  const openDue = event.timeline.filter((entry) => entry.kind === "deadline" && entry.status === "open");
+  const nextDue = openDue.map((entry) => entry.date).sort()[0];
+
+  const renderEntry = (entry: TimelineEntry) => {
+    const isOpen = expanded.has(entry.id);
+    const original = event.timeline.find((candidate) => candidate.id === entry.responds_to_id);
+    const isDue = entry.kind === "deadline";
+    const late = isDue && entry.status === "open" ? timeLeft(entry.date) : null;
+    return (
+      <li key={entry.id} id={`item-${entry.id}`} className={highlighted === entry.id ? "timeline-item highlighted" : "timeline-item"}>
+        <div className="timeline-row">
+          <button type="button" className="timeline-head" aria-expanded={isOpen} onClick={() => toggle(entry.id)}>
+            <span className={isDue && entry.status === "open" ? "timeline-date due-text" : "timeline-date"}>{formatDate(entry.date)}</span>{" "}
+            {/* The spaces keep words apart when a screen reader reads the row as one line. */}
+            <span className="timeline-title">
+              <span className={`kind kind-${isDue ? "due" : entry.direction ?? entry.kind}`}>{kindLabel(entry)}</span>{" "}
+              <span>{isDue ? `Due: ${entry.title}` : entry.title}</span>
+              {late && <>{" "}<span className={`next-due-${late.urgency} small`}>{late.text}</span></>}
+              {isDue && entry.status !== "open" && <>{" "}<span className="small quiet">{entry.status === "done" ? "Done" : "Not applicable"}</span></>}
+            </span>
+          </button>
+          {isDue && entry.status === "open" && <WhyButton deadlineId={entry.id} />}
         </div>
-        <Link to="/events" className="btn">Back to events</Link>
-      </div>
-      <p className="row small">
-        <span>{event.status === "open" ? "Open" : "Closed"}</span>
-        <button type="button" className="btn" onClick={() => setStatus.mutate(event.status === "open" ? "closed" : "open")}>
-          {event.status === "open" ? "Close event" : "Reopen event"}
-        </button>
-        <DueDateCheck eventId={event.id} />
-      </p>
-      {(event.suggested_due_dates ?? []).length > 0 && (
-        <section className="stack" aria-label="Suggested due dates" id="suggested-due-dates">
-          <h2>Suggested due dates</h2>
-          {event.suggested_due_dates!.map((suggestion) => <SuggestedDueDate key={suggestion.id} suggestion={suggestion} />)}
-        </section>
-      )}
-      <AddActionForm eventId={event.id} />
-      <AddDeadlineForm eventId={event.id} records={event.timeline.filter((entry) => entry.kind !== "deadline")} />
-      {event.timeline.length === 0 && <p className="quiet">Nothing is linked yet. Link a record from the Inbox, or record an action above.</p>}
-      <ol className="timeline">
-        {event.timeline.map((entry) => {
-          const isOpen = expanded.has(entry.id);
-          const original = event.timeline.find((candidate) => candidate.id === entry.responds_to_id);
-          const isDue = entry.kind === "deadline";
-          return (
-            <li key={entry.id} id={`item-${entry.id}`} className={highlighted === entry.id ? "timeline-item highlighted" : "timeline-item"}>
-              <div className="timeline-row">
-                <button type="button" className="timeline-head" aria-expanded={isOpen} onClick={() => toggle(entry.id)}>
-                  <span className={isDue && entry.status === "open" ? "timeline-date due-text" : "timeline-date"}>{formatDate(entry.date)}</span>
-                  <span>{isDue ? `Due: ${entry.title}` : entry.title}</span>
-                </button>
-                {isDue && entry.status === "open" && <WhyButton deadlineId={entry.id} />}
-              </div>
-              {isOpen && (
-                <div className="timeline-body">
-                  {original && (
-                    <p className="small">
-                      Written in response to{" "}
-                      <button type="button" className="linklike" onClick={() => reveal(original.id)}>{original.title}</button>
-                    </p>
-                  )}
-                  {entry.body && <p className="prewrap">{entry.body}</p>}
-                  {isDue && <DeadlineActions entry={entry} />}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </section>
+        {(entry.also_in ?? []).length > 0 && (
+          <p className="also-in">
+            <span className="quiet small">Also in</span>
+            {entry.also_in!.map((other) => <Link key={other.id} className="chip" to={`/events/${other.id}?item=${entry.id}`}>{other.title}</Link>)}
+          </p>
+        )}
+        {isOpen && (
+          <div className="timeline-body">
+            {original && (
+              <p className="small">
+                Written in response to{" "}
+                <button type="button" className="linklike" onClick={() => reveal(original.id)}>{original.title}</button>
+              </p>
+            )}
+            {entry.body && <p className="prewrap">{entry.body}</p>}
+            {isDue && <DeadlineActions entry={entry} />}
+          </div>
+        )}
+      </li>
+    );
+  };
+
+  return (
+    <>
+      <Breadcrumbs trail={[{ label: "Events", to: "/events" }, { label: event.title }]} />
+      <section className="event-panel" aria-label={event.title}>
+        <header className="event-header">
+          <div className="event-heading">
+            <h1>{event.title}</h1>
+            <p className="quiet">{event.description || "No description yet."}</p>
+          </div>
+          <div className="event-actions">
+            <DueDateCheck eventId={event.id} />
+            <button type="button" className="btn" onClick={() => setStatus.mutate(event.status === "open" ? "closed" : "open")}>
+              {event.status === "open" ? "Close event" : "Reopen event"}
+            </button>
+          </div>
+        </header>
+        <dl className="event-stats">
+          <div><dt>Status</dt><dd>{event.status === "open" ? "Open" : "Closed"}</dd></div>
+          <div><dt>Records</dt><dd>{records.length}</dd></div>
+          <div><dt>Open due dates</dt><dd>{openDue.length}</dd></div>
+          <div>
+            <dt>Next due</dt>
+            <dd>{nextDue ? <>{formatDate(nextDue)} <span className={`small next-due-${timeLeft(nextDue).urgency}`}>{timeLeft(nextDue).text}</span></> : "None"}</dd>
+          </div>
+        </dl>
+        {(event.suggested_due_dates ?? []).length > 0 && (
+          <section className="stack" aria-label="Suggested due dates" id="suggested-due-dates">
+            <h2>Suggested due dates</h2>
+            {event.suggested_due_dates!.map((suggestion) => <SuggestedDueDate key={suggestion.id} suggestion={suggestion} />)}
+          </section>
+        )}
+        <div className="event-add">
+          <details>
+            <summary className="btn">Record an action</summary>
+            <AddActionForm eventId={event.id} />
+          </details>
+          <details>
+            <summary className="btn">Add a due date</summary>
+            <AddDeadlineForm eventId={event.id} records={records} />
+          </details>
+        </div>
+        {event.timeline.length === 0 && <p className="quiet">Nothing is linked yet. Link a record from the Inbox, or record an action above.</p>}
+        {byMonth(event.timeline).map((month) => (
+          <section key={month.label} className="timeline-month" aria-label={month.label}>
+            <h2 className="month-label">{month.label}</h2>
+            <ol className="timeline">{month.entries.map(renderEntry)}</ol>
+          </section>
+        ))}
+      </section>
+    </>
   );
 }

@@ -35,7 +35,7 @@ test("a card with suggestions opens the event at them", async () => {
 
 test("events needing review can be sorted first", async () => {
   renderList();
-  await userEvent.selectOptions(await screen.findByLabelText("Sort by"), "Needs review first");
+  await userEvent.click(await screen.findByRole("button", { name: "Needs review first" }));
   const titles = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
   expect(titles).toEqual(["Level 12 drawings", "Access road closure", "Crane breakdown"]);
 });

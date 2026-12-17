@@ -36,15 +36,20 @@ How emails are sorted
 
 Events
 - An event is one issue, such as a delay, an instruction or a payment, with all its records. The Events page lists
-  them, with search and sorting by last activity or next due date.
+  them, with search and sorting by last activity, next due date, or events with suggested due dates to review first.
+- Each card shows its next due date and how long is left, in red within a week or once late, and in amber within
+  three weeks.
 - The AI suggests due dates when a record is filed or an action is recorded, and on "Check for due dates". Each
   suggestion names the record that starts the clock and quotes the contract words that set the period. Threadline
   checks the quote is really in the clause, and calculates the date itself. A person confirms or dismisses each one.
 - Every red due date has a "Why?" button. It shows the clause and its quoted words, the record that started the
   clock, and whether the AI suggested it or a person entered it, with links that open and highlight both.
-- An event's page shows its timeline, newest first. There the user can record an action that really happened (such
-  as a notice sent), add a due date by giving a start date and the contract period (Threadline calculates the date
-  in calendar or working days), mark a due date done, or not applicable with a reason, and close the event.
+- An event's page starts with a summary: its status, how many records it has, its open due dates and the next one.
+- Its timeline runs newest first, grouped by month. Each record is labelled Received, Sent, Action, Note, Draft or
+  Due date. A record filed under other events too shows them under "Also in", with links.
+- "Record an action" records something that really happened (such as a notice sent). "Add a due date" takes a start
+  date and the contract period, and Threadline calculates the date in calendar or working days. A due date can be
+  marked done, or not applicable with a reason, and the event can be closed.
 
 Calendar
 - A month view of due dates and records, by date.
