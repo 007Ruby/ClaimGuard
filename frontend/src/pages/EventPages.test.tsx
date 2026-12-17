@@ -47,7 +47,8 @@ test("cards show the server's summary", async () => {
 test("search filters events", async () => {
   stubApi({ [`GET ${P}/events/`]: SUMMARY });
   renderAt("/events");
-  await userEvent.type(await screen.findByLabelText("Search events"), "façade");
+  await userEvent.click(await screen.findByRole("button", { name: "Search events" }));
+  await userEvent.type(screen.getByRole("searchbox", { name: "Search events" }), "façade");
   expect(screen.queryByRole("link", { name: /Drawings/ })).not.toBeInTheDocument();
 });
 

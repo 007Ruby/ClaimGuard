@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useSignIn } from "../auth/session";
 import { PRODUCT_NAME } from "../brand";
+import { LoadingButton } from "../app/LoadingButton";
 
 export function SignInPage() {
   const navigate = useNavigate();
@@ -27,7 +28,7 @@ export function SignInPage() {
           <input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} />
         </label>
         {signIn.isError && <p className="notice" role="alert">{signIn.error.message}</p>}
-        <button type="submit" className="btn btn-primary" disabled={!username || !password || signIn.isPending}>Sign in</button>
+        <LoadingButton type="submit" className="btn btn-primary" pending={signIn.isPending} disabled={!username || !password}>Sign in</LoadingButton>
         <p className="small">New here? <Link to="/sign-up">Create an account</Link></p>
       </form>
     </main>

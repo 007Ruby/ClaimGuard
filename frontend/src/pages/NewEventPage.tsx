@@ -5,6 +5,7 @@ import type { Item } from "../api/types";
 import { useProject } from "../app/ProjectContext";
 import { Failed, Loading } from "../app/Status";
 import { sendJson } from "../lib/api";
+import { LoadingButton } from "../app/LoadingButton";
 
 function prefill(item: Item | null) {
   const suggestion = item?.suggestion?.type === "new_event" ? item.suggestion : null;
@@ -53,7 +54,7 @@ function EventForm({ item }: { item: Item | null }) {
       <label className="field">Date it started<input type="date" value={occurredOn} onChange={(event) => setOccurredOn(event.target.value)} /></label>
       {create.isError && <Failed error={create.error} />}
       <div className="row">
-        <button type="submit" className="btn btn-primary" disabled={!title.trim() || create.isPending}>Save event</button>
+        <LoadingButton type="submit" className="btn btn-primary" pending={create.isPending} disabled={!title.trim()}>Save event</LoadingButton>
         <Link className="btn" to={back}>Cancel</Link>
       </div>
     </form>

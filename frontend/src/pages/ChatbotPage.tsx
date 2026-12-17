@@ -8,6 +8,7 @@ import { sendJson } from "../lib/api";
 import { DraftNotice } from "./chat/DraftNotice";
 import { MessageText } from "./chat/MessageText";
 import { ReportForm } from "./reports/ReportForm";
+import { LoadingButton } from "../app/LoadingButton";
 
 const STARTERS = [
   "What notice period applies to a contractor's claim?",
@@ -231,7 +232,7 @@ export function ChatbotPage() {
                   {events.map((event) => <option key={event.id} value={event.id}>{event.title}</option>)}
                 </select>
               </label>
-              <button type="submit" className="send" aria-label="Send" disabled={!canSend}>↑</button>
+              <LoadingButton type="submit" className="send" aria-label="Send" pending={ask.isPending} disabled={!canSend}>↑</LoadingButton>
             </div>
           </div>
           <p className="composer-hint">

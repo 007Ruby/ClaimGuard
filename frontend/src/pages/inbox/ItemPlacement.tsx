@@ -5,6 +5,7 @@ import type { EventRef, EventSummary, Item, Suggestion } from "../../api/types";
 import { useProject } from "../../app/ProjectContext";
 import { Failed } from "../../app/Status";
 import { useToast } from "../../app/Toast";
+import { LoadingButton } from "../../app/LoadingButton";
 import { sendJson } from "../../lib/api";
 
 // With more events than this, a search box helps find the right ones.
@@ -96,6 +97,7 @@ export function ItemPlacement(props: {
   const shown = choices.filter((event) => event.title.toLowerCase().includes(query.trim().toLowerCase()));
   const unchanged = ticked.length === filed.length && ticked.every((id) => filed.some((event) => event.id === id));
   const canFile = ticked.length > 0 && !unchanged && !actions.file.isPending;
+  const filing = actions.file.isPending;
   const previous = filed.map((event) => event.id);
 
   // Put things back as they were before this change.
@@ -195,9 +197,9 @@ export function ItemPlacement(props: {
         </div>
       </fieldset>
       <div className="row">
-        <button type="button" className="btn btn-primary" disabled={!canFile} onClick={file}>
+        <LoadingButton type="button" className="btn btn-primary" pending={filing} disabled={!canFile && !filing} onClick={file}>
           {ticked.length > 1 ? `File under ${ticked.length} events` : "File"}
-        </button>
+        </LoadingButton>
         <Link className={suggestsNewEvent ? "btn btn-primary" : "btn"} to={`/events/new?item=${item.id}`}>
           {suggestsNewEvent ? "Review suggested event" : "New event"}
         </Link>

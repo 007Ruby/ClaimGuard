@@ -6,6 +6,7 @@ import { useProject } from "../app/ProjectContext";
 import { Failed, Loading } from "../app/Status";
 import { formatDate, monthLabel, timeLeft, toIso } from "../data/dates";
 import { Breadcrumbs } from "../app/Breadcrumbs";
+import { LoadingButton } from "../app/LoadingButton";
 import { sendJson } from "../lib/api";
 import { EscalateTick, sendReport } from "./reports/ReportForm";
 import { SourceDetails } from "./sources/SourceDetails";
@@ -48,7 +49,7 @@ function AddActionForm({ eventId }: { eventId: string }) {
     >
       <label className="field">What happened<input value={title} onChange={(event) => setTitle(event.target.value)} /></label>
       <label className="field">Date<input type="date" value={occurredOn} onChange={(event) => setOccurredOn(event.target.value)} /></label>
-      <button type="submit" className="btn" disabled={!title.trim() || !occurredOn}>Record action</button>
+      <LoadingButton type="submit" className="btn" pending={add.isPending} disabled={!title.trim() || !occurredOn}>Record action</LoadingButton>
       {add.isError && <Failed error={add.error} />}
     </form>
   );
@@ -97,7 +98,7 @@ function AddDeadlineForm({ eventId, records }: { eventId: string; records: Timel
       </label>
       <label className="field">Counted from<input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
       <label className="field">Calendar days<input type="number" min="0" value={period} onChange={(event) => setPeriod(event.target.value)} /></label>
-      <button type="submit" className="btn" disabled={!action.trim() || !startDate || period === ""}>Add due date</button>
+      <LoadingButton type="submit" className="btn" pending={add.isPending} disabled={!action.trim() || !startDate || period === ""}>Add due date</LoadingButton>
       {add.isError && <Failed error={add.error} />}
     </form>
   );
@@ -120,9 +121,9 @@ function SuggestedDueDate({ suggestion }: { suggestion: DueDateSource }) {
       <h3>Suggested: {suggestion.action}{suggestion.due_date && `, due ${formatDate(suggestion.due_date)}`}</h3>
       <SourceDetails source={suggestion} />
       <div className="row">
-        <button type="button" className="btn btn-primary" disabled={confirm.isPending} onClick={() => confirm.mutate(undefined)}>
+        <LoadingButton type="button" className="btn btn-primary" pending={confirm.isPending} onClick={() => confirm.mutate(undefined)}>
           Confirm due date
-        </button>
+        </LoadingButton>
         {!dismissing && <button type="button" className="btn" onClick={() => setDismissing(true)}>Dismiss</button>}
       </div>
       {dismissing && (
@@ -153,9 +154,9 @@ function DueDateCheck({ eventId }: { eventId: string }) {
   );
   return (
     <span className="row">
-      <button type="button" className="btn" disabled={check.isPending} onClick={() => check.mutate(undefined)}>
-        {check.isPending ? "Checking the contract…" : "Check for due dates"}
-      </button>
+      <LoadingButton type="button" className="btn" pending={check.isPending} onClick={() => check.mutate(undefined)}>
+        Check for due dates
+      </LoadingButton>
       {check.data && (
         <span role="status" className="small">
           {check.data.found === 0 ? "No new due dates found." : `Found ${check.data.found} new suggested due date${check.data.found === 1 ? "" : "s"}.`}
