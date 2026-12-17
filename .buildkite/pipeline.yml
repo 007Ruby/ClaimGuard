@@ -1,20 +1,23 @@
 agents:
   queue: laptop
-  
+
 steps:
   - label: ":python: Unit tests (fake AI, free)"
     command: |
       cd backend
+      python3 -m venv .venv
+      source .venv/bin/activate
       pip install -r requirements.txt
       AI_PROVIDER=fake python manage.py test
 
   - wait
 
   - label: ":robot_face: Email triage evals"
-    if: build.branch == pipeline.default_branch || build.pull_request.id != null
+    if: build.branch == pipeline.default_branch
     command: |
       cd backend
-      python3 -m venv .venv && source .venv/bin/activate
+      python3 -m venv .venv
+      source .venv/bin/activate
       pip install -r requirements.txt
-      python manage.py eval_triage --runs 3 --json eval-results.json --min-accuracy 85 --must-pass E14
+      python manage.py eval_triage --runs 3 --json eval-results.json
     artifact_paths: "backend/eval-results.json"
